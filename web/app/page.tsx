@@ -6,7 +6,20 @@ import { Eyebrow, PageProgress, Reveal, Words } from "@/components/reveal";
 import { AddressArt, DepositArt, LockingDoor, ReleaseArt, Replay, RowIn, Seal, SizeBars } from "@/components/section-art";
 import { SmoothScroll } from "@/components/smooth-scroll";
 import { VaultStory } from "@/components/vault-story";
-import { ACTIONS, DEPOSITS, HYBRID_WITHDRAWAL, REFUSALS, SIZES, VAULT_ID, contractUrl, short, txUrl } from "@/lib/evidence";
+import {
+  ACTIONS,
+  DEPOSITS,
+  HYBRID_WITHDRAWAL,
+  MAINNET,
+  REFUSALS,
+  SIZES,
+  VAULT_ID,
+  contractUrl,
+  mainnetContract,
+  mainnetTx,
+  short,
+  txUrl,
+} from "@/lib/evidence";
 
 const wrap = "mx-auto w-full max-w-[1180px] px-6 md:px-8";
 const h2 = "text-[clamp(32px,3.8vw,48px)] leading-[1.04] font-semibold tracking-[-0.035em]";
@@ -30,7 +43,7 @@ export default function Home() {
             <a href="#integrate">Integrate</a>
             <a href="#evidence">Evidence</a>
           </nav>
-          <span className="rounded-md border border-[#1F3A2C] px-2 py-1 font-mono text-xs text-green">testnet</span>
+          <span className="rounded-md border border-[#1F3A2C] px-2 py-1 font-mono text-xs text-green">testnet + mainnet</span>
         </div>
       </header>
 
@@ -240,6 +253,49 @@ export default function Home() {
             </p>
             <div className="mt-20 grid gap-10 lg:grid-cols-[1fr_1.6fr]">
               <div>
+                <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-text">Also on mainnet, with real XLM.</h3>
+                <p className="mt-4 max-w-[420px] text-[15px] leading-relaxed text-muted">
+                  The same contract, a smaller run. Each refusal is set up so the token transfer itself would succeed:
+                  the destination exists and the vault holds enough. Only the policy says no.
+                </p>
+                <p className="mt-4 max-w-[420px] font-mono text-xs leading-relaxed text-faint">
+                  Fees paid: WASM upload {MAINNET.costs.upload} XLM (once), deploy {MAINNET.costs.deploy} XLM, a hybrid
+                  withdrawal about {MAINNET.costs.withdrawal} XLM.
+                </p>
+              </div>
+              <Reveal delay={0.1}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[560px] border-collapse font-mono text-[13px]">
+                    <tbody className="text-soft">
+                      {MAINNET.rows.map((r, i) => (
+                        <tr key={i}>
+                          <Td>{r.what}</Td>
+                          <Td className="whitespace-nowrap">{"amount" in r ? `${r.amount} XLM` : ""}</Td>
+                          <Td className={r.tone === "green" ? "text-green" : r.tone === "red" ? "text-red" : "text-accent"}>{r.result}</Td>
+                          <Td className="whitespace-nowrap text-faint">
+                            {"hash" in r ? (
+                              <a href={mainnetTx(r.hash)} target="_blank" rel="noreferrer" className="text-soft underline decoration-line-2 underline-offset-4">
+                                {short(r.hash)}
+                              </a>
+                            ) : (
+                              "failed in simulation"
+                            )}
+                          </Td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="mt-4 font-mono text-xs break-all text-faint">
+                  Mainnet vault{" "}
+                  <a href={mainnetContract(MAINNET.vault)} target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
+                    {MAINNET.vault}
+                  </a>
+                </p>
+              </Reveal>
+            </div>
+            <div className="mt-20 grid gap-10 lg:grid-cols-[1fr_1.6fr]">
+              <div>
                 <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-text">One contract, a ledger per customer.</h3>
                 <p className="mt-4 max-w-[420px] text-[15px] leading-relaxed text-muted">
                   Every deposit event names the customer it belongs to. This table is rebuilt in your browser from the
@@ -288,7 +344,7 @@ export default function Home() {
         <div className={`${wrap} flex flex-wrap justify-between gap-x-8 gap-y-4 py-7 font-mono text-xs text-faint`}>
           <span>Countersign, built for Stellar Hacks: Full Orbit (2026). MIT licence.</span>
           <span>Runs on Soroban, Protocol 30 (CAP‑84, CAP‑87).</span>
-          <span>Testnet only. Not audited.</span>
+          <span>Testnet and a small mainnet vault. Not audited.</span>
         </div>
       </footer>
     </>

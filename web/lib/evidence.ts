@@ -29,11 +29,11 @@ export const POLICY = {
 
 // What the policy walkthrough did on chain, in order.
 export const ACTIONS = [
-  { what: "Allow a new destination", result: "pending 24 h", tone: "amber", hash: "909ac7186e9fbaa2c1a6aff5556fb37b50f3814e2cda28572b7e7c922f5b64d6" },
-  { what: "Guardian vetoes it", result: "removed", tone: "amber", hash: "a6665cc4330035bbad5b0da377206c14eb732dcc3bb6079a4b8b95abd6e22ece" },
-  { what: "Guardian freezes the vault", result: "frozen", tone: "amber", hash: "e1aff43abe28e6c113d43cf4314c748e172463855136cf74619e6a049cf723fe" },
+  { what: "Allow a new destination", result: "pending 24 h", tone: "accent", hash: "909ac7186e9fbaa2c1a6aff5556fb37b50f3814e2cda28572b7e7c922f5b64d6" },
+  { what: "Guardian vetoes it", result: "removed", tone: "accent", hash: "a6665cc4330035bbad5b0da377206c14eb732dcc3bb6079a4b8b95abd6e22ece" },
+  { what: "Guardian freezes the vault", result: "frozen", tone: "accent", hash: "e1aff43abe28e6c113d43cf4314c748e172463855136cf74619e6a049cf723fe" },
   { what: "Both keys unfreeze it", result: "open", tone: "green", hash: "e5eb8e27a7fa92d49f9bb6e13317482a410ff0fa2bac8414816e80a268e0c7b8" },
-  { what: "Recovery address proposes new keys", result: "pending 24 h", tone: "amber", hash: "61b7704f0cdbe1e351480fa53d30fe6e7be1bf8716d8bae735a2897282779d5d" },
+  { what: "Recovery address proposes new keys", result: "pending 24 h", tone: "accent", hash: "61b7704f0cdbe1e351480fa53d30fe6e7be1bf8716d8bae735a2897282779d5d" },
   { what: "Both keys cancel the recovery", result: "cancelled", tone: "green", hash: "15220fa030d8bcef9eae80cb45d14ab9306a2cb3fbc573281ffb80aefbfec702" },
 ] as const;
 
@@ -66,3 +66,24 @@ export const STATE_KEYS = {
   limit: "AAAABgAAAAEQ26NO5bn0YRP/4Jf7zKx1e3oo45nSenalRtuuwZF7jQAAABAAAAABAAAAAgAAAA8AAAAFTGltaXQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
   spent: "AAAABgAAAAEQ26NO5bn0YRP/4Jf7zKx1e3oo45nSenalRtuuwZF7jQAAABAAAAABAAAAAgAAAA8AAAAFU3BlbnQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
 };
+
+// Mainnet run of sdk/scripts/mainnet.ts (19 Dec 2026), copied from evidence/mainnet.json.
+// Small amounts; the treasury is the fee payer's own account.
+export const MAINNET = {
+  vault: "CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN",
+  rows: [
+    { what: "Deploy, 2 XLM a day, treasury only", result: "live", tone: "accent", hash: "b86223c43e26d516e9abf82651b31476d917aaa2545d0f781f2709c42557c530" },
+    { what: "Deposit, customer 1001", amount: "1", result: "credited by to_muxed_id", tone: "accent", hash: "5c5e69b1048c9be802e73da726577eaa78f1b6df16e929b9cf6d60848a512156" },
+    { what: "Deposit, customer 1002", amount: "0.5", result: "credited by to_muxed_id", tone: "accent", hash: "4ae455dd13f2b604a30baa42e4e2c7ca9666f25a8adf3a0fde81fc37d27f00b0" },
+    { what: "Deposit, customer 1003", amount: "1", result: "credited by to_muxed_id", tone: "accent", hash: "44e80e813f07c221fab6eb009dd90e9f72a80dc2afeced7f27090cdcb7cd5794" },
+    { what: "Withdrawal, Ed25519 only", amount: "0.5", result: "rejected, InvalidAction", tone: "red" },
+    { what: "Withdrawal, both keys", amount: "0.5", result: "released", tone: "green", hash: "34e022e05fef2ff2fbd940b805b1eb6384b3630b77d79d5b067855cb23527990" },
+    { what: "Withdrawal, both keys", amount: "0.9", result: "released", tone: "green", hash: "59f2ede926e3550a8f81ab3c27d21720d15810eda334d320d59cb27a11690ce3" },
+    { what: "Both keys, existing account not on the list", amount: "0.5", result: "rejected, DestinationNotAllowed", tone: "red" },
+    { what: "Both keys, 1 XLM more the same day", amount: "1", result: "rejected, OverDailyLimit", tone: "red" },
+  ],
+  // Fees actually charged, in XLM.
+  costs: { upload: "17.79", deploy: "0.46", withdrawal: "0.035" },
+} as const;
+export const mainnetTx = (hash: string) => `https://stellar.expert/explorer/public/tx/${hash}`;
+export const mainnetContract = (id: string) => `https://stellar.expert/explorer/public/contract/${id}`;
