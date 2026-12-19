@@ -1,6 +1,6 @@
 # Credits
 
-Strongroom is built on open-source work by others:
+Countersign is built on open-source work by others:
 
 - [soroban-sdk](https://github.com/stellar/rs-soroban-sdk) (Stellar Development Foundation): contract SDK, including the Protocol 30 `ml_dsa_65_verify` host function (CAP-87) and muxed contract addresses (CAP-84).
 - [@stellar/stellar-sdk](https://github.com/stellar/js-stellar-sdk) (Stellar Development Foundation): transaction building, simulation and authorization entries.

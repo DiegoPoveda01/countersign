@@ -1,4 +1,4 @@
-# Strongroom
+# Countersign
 
 Quantum-safe custody for exchanges and custodians on Stellar. One Soroban vault holds every customer's funds:
 
@@ -6,7 +6,7 @@ Quantum-safe custody for exchanges and custodians on Stellar. One Soroban vault 
 - **Withdrawals (CAP-87).** The vault is a custom account. Its `__check_auth` requires an Ed25519 signature **and** an ML-DSA-65 (FIPS 204) signature over the same payload, both verified on chain (`ed25519_verify`, `ml_dsa_65_verify`, Protocol 30).
 - **Policy, on chain.** Both signatures are not enough on their own. A withdrawal must also go to an approved destination, fit a daily limit and find the vault open. Loosening the policy waits 24 hours; a guardian can freeze the vault and veto changes but never move funds; a recovery address can install new keys after the delay unless the current keys cancel.
 
-Built for Stellar Hacks: Full Orbit (2026). **Testnet only, not audited.** Live site: https://strongroom-ten.vercel.app
+Built for Stellar Hacks: Full Orbit (2026). **Testnet only, not audited.** Live site: https://countersign-vault.vercel.app
 
 ## Why
 
@@ -94,7 +94,7 @@ npm run cli -- keys --ed-out ed.key.json --pq-out pq.key.json           # one fi
 npm run cli -- prepare <vault> --to G… --amount 2 --payer G… --out req.json
 npm run cli -- sign req.json --ed ed.key.json    # custodian A, Ed25519 only
 npm run cli -- sign req.json --pq pq.key.json    # custodian B, ML-DSA-65 only
-STRONGROOM_PAYER_SECRET=S… npm run cli -- submit req.json
+COUNTERSIGN_PAYER_SECRET=S… npm run cli -- submit req.json
 
 npm run cli -- policy <vault>      # limit, today's spending, frozen, guardian, recovery
 npm run cli -- balances <vault>    # per-customer balances from chain events
@@ -118,7 +118,7 @@ The delay, guardian and recovery address are set at deploy. Everything a withdra
 ## Use the SDK
 
 ```ts
-import { Vault, hybridSigner, tally } from "strongroom-sdk";
+import { Vault, hybridSigner, tally } from "countersign-sdk";
 
 const vault = Vault.connect({ contractId: "CAINXI2O…2QQ7" }); // testnet by default
 vault.depositAddress(1003n);                                  // "WAINXI2O…PANK"
@@ -142,7 +142,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 |---|---|
 | [`contracts/vault`](contracts/vault/src/lib.rs) | The Soroban vault: hybrid `__check_auth` with the policy, guardian, timelocked recovery. 16 KB of WASM. |
 | [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 24 tests: signatures (either key alone, foreign keys, wrong payload), destinations, daily limit and its reset, delays, freeze, veto, recovery and its cancellation, rotation, muxed deposits. |
-| [`sdk/`](sdk/src) | `strongroom-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, balances per customer. |
+| [`sdk/`](sdk/src) | `countersign-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, balances per customer. |
 | [`sdk/scripts`](sdk/scripts) | `demo.ts` (the one-command testnet run), `verify.ts` (checks the evidence), `cli.ts` (the CLI), `fixtures.ts` (contract test vectors). |
 | [`web/`](web) | Landing page with a live policy panel and a live per-customer ledger, both read from testnet in the browser. Next.js 16, React 19, Tailwind 4, Motion; every illustration is SVG drawn in code. |
 | [`AGENTS.md`](AGENTS.md) | How to build, test and run everything, for people and coding agents. |
@@ -153,7 +153,7 @@ Requirements: Rust with the `wasm32v1-none` target, the [Stellar CLI](https://de
 
 ```bash
 cargo test                        # 24 contract tests
-stellar contract build            # target/wasm32v1-none/release/strongroom_vault.wasm
+stellar contract build            # target/wasm32v1-none/release/countersign_vault.wasm
 
 cd sdk && npm install
 npm test                          # SDK tests, including a cross-check against the contract's fixtures

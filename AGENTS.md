@@ -1,6 +1,6 @@
 # AGENTS.md
 
-How to build, test and run Strongroom. For people and coding agents alike.
+How to build, test and run Countersign. For people and coding agents alike.
 
 ## Layout
 
@@ -26,7 +26,7 @@ How to build, test and run Strongroom. For people and coding agents alike.
 
 ## Environment variables
 
-None are needed for the demo or verify. The CLI's `submit` reads the fee payer's secret from `STRONGROOM_PAYER_SECRET`.
+None are needed for the demo or verify. The CLI's `submit` reads the fee payer's secret from `COUNTERSIGN_PAYER_SECRET`.
 
 ## Rules
 
