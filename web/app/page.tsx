@@ -2,6 +2,7 @@ import { BuiltOn } from "@/components/built-on";
 import { LedgerField } from "@/components/ledger-field";
 import { LiveLedger } from "@/components/live-ledger";
 import { LivePolicy } from "@/components/live-policy";
+import { SandboxLauncher } from "@/components/sandbox-launcher";
 import { Eyebrow, PageProgress, Reveal, Words } from "@/components/reveal";
 import { AddressArt, DepositArt, LockingDoor, ReleaseArt, Replay, RowIn, Seal, SizeBars } from "@/components/section-art";
 import { SmoothScroll } from "@/components/smooth-scroll";
@@ -42,6 +43,7 @@ export default function Home() {
             <a href="#policy">Policy</a>
             <a href="#integrate">Integrate</a>
             <a href="#evidence">Evidence</a>
+            <a href="#sandbox">Try it</a>
           </nav>
           <span className="rounded-md border border-[#1F3A2C] px-2 py-1 font-mono text-xs text-green">testnet + mainnet</span>
         </div>
@@ -309,16 +311,34 @@ export default function Home() {
           </div>
         </section>
 
+        <section id="sandbox" className="border-b border-line">
+          <div className={`${wrap} grid gap-12 py-28 lg:grid-cols-[1fr_1.2fr]`}>
+            <div>
+              <Eyebrow n="05">Try it</Eyebrow>
+              <Words text="Break it yourself." className={h2} />
+              <Reveal delay={0.15}>
+                <p className={lead}>
+                  Make a vault of your own on testnet, then play the thief. Your keys are generated in this tab and never
+                  leave it. Every result is a real transaction or a real refusal from the contract.
+                </p>
+              </Reveal>
+            </div>
+            <Reveal delay={0.1}>
+              <SandboxLauncher />
+            </Reveal>
+          </div>
+        </section>
+
         <section>
           <div className={`${wrap} grid items-center gap-12 py-32 lg:grid-cols-[1.2fr_1fr]`}>
             <div>
-              <Eyebrow n="05">Next</Eyebrow>
+              <Eyebrow n="06">Next</Eyebrow>
               <Words
                 text="Move the omnibus wallet before the quantum computer arrives."
                 className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}
               />
               <Reveal delay={0.15}>
-                <p className={lead}>Free on testnet. The same contract goes to mainnet once it has been audited.</p>
+                <p className={lead}>Free on testnet. Real funds on mainnet wait for an audit.</p>
                 <div className="mt-8 flex flex-wrap gap-3">
                   <a href="https://github.com/DiegoPoveda01/countersign" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-medium text-ink">
                     Read the code

@@ -2,6 +2,8 @@
 // `npm run verify` in sdk/ re-checks every value against the network.
 export const NETWORK = "testnet";
 export const VAULT_ID = "CAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2QQ7";
+// The vault WASM already uploaded to testnet; the sandbox deploys new vaults from it.
+export const WASM_HASH = "e3795bbc1b5f416d9446603bb060392f0c420605371be728eac4cd24053e2abd";
 
 export const txUrl = (hash: string) => `https://stellar.expert/explorer/${NETWORK}/tx/${hash}`;
 export const contractUrl = (id: string) => `https://stellar.expert/explorer/${NETWORK}/contract/${id}`;

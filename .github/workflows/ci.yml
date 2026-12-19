@@ -52,7 +52,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            sdk/package-lock.json
+      - run: npm ci --prefix ../sdk # the sandbox imports the SDK from ../sdk
       - run: npm ci
       - run: npx eslint .
       - run: npm run build # also generates the route types tsc needs
