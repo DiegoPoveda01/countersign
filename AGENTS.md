@@ -19,6 +19,7 @@ How to build, test and run Countersign. For people and coding agents alike.
 | SDK tests | `cd sdk && npm install && npm test` | Node 22.18+ |
 | SDK types | `cd sdk && npm run typecheck` | |
 | Full testnet demo | `cd sdk && npm run demo` | network access only |
+| Mainnet run (spends real XLM, about 20) | `cd sdk && COUNTERSIGN_PAYER_SECRET=S... npm run mainnet` | a funded mainnet account; ask the owner first |
 | Check the published evidence | `cd sdk && npm run verify` | network access only |
 | CLI | `cd sdk && npm run cli -- <command>` (run with no command for usage) | |
 | Site | `cd web && npm install && npm run dev` | |
@@ -30,7 +31,7 @@ None are needed for the demo or verify. The CLI's `submit` reads the fee payer's
 
 ## Rules
 
-- Testnet only. The demo creates its own throwaway accounts with friendbot.
-- `.keys/` holds the demo's testnet secrets. It is git-ignored: never commit it or print its contents.
+- The demo is testnet only and creates its own throwaway accounts with friendbot. `npm run mainnet` spends real XLM: never run it without the owner's go-ahead.
+- `.keys/` holds the demo's testnet secrets and the mainnet vault, guardian and recovery keys. It is git-ignored: never commit it or print its contents.
 - After a new `npm run demo`, update `web/lib/evidence.ts` (vault id, hashes, `START_LEDGER` = `deployLedger`, `STATE_KEYS` = `web.stateKeys`) and `VAULT_TOPIC` in `web/components/live-ledger.tsx` (= `web.vaultTopic`) from the new evidence, then `README.md`.
 - Contract errors are listed in `VaultError` (`lib.rs`) and mirrored in `VAULT_ERRORS` (`sdk/src/vault.ts`). Keep the two in step.

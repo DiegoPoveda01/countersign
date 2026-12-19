@@ -6,7 +6,7 @@ Quantum-safe custody for exchanges and custodians on Stellar. One Soroban vault 
 - **Withdrawals (CAP-87).** The vault is a custom account. Its `__check_auth` requires an Ed25519 signature **and** an ML-DSA-65 (FIPS 204) signature over the same payload, both verified on chain (`ed25519_verify`, `ml_dsa_65_verify`, Protocol 30).
 - **Policy, on chain.** Both signatures are not enough on their own. A withdrawal must also go to an approved destination, fit a daily limit and find the vault open. Loosening the policy waits 24 hours; a guardian can freeze the vault and veto changes but never move funds; a recovery address can install new keys after the delay unless the current keys cancel.
 
-Built for Stellar Hacks: Full Orbit (2026). **Testnet only, not audited.** Live site: https://countersign-vault.vercel.app
+Built for Stellar Hacks: Full Orbit (2026). **Testnet and a small mainnet deployment; not audited.** Live site: https://countersign-vault.vercel.app
 
 ## Why
 
@@ -83,6 +83,24 @@ Vault [`CAINXI2O…2QQ7`](https://stellar.expert/explorer/testnet/contract/CAINX
 After the run, 1 XLM more went to the treasury with the split-signing CLI below ([`8df9ac79…dced5`](https://stellar.expert/explorer/testnet/tx/8df9ac79e20d91edca75a710c6146bb1c8f207891896f62fa9f62f3b6dddced5)); a 3 XLM request the same day was refused with `OverDailyLimit`.
 
 Cost of the second key: the signed withdrawal is 4,688 bytes (the ML-DSA-65 signature alone is 3,309) and uses about 4.8M CPU instructions, well inside one Soroban transaction.
+
+## Mainnet
+
+The same contract runs on Stellar mainnet with real XLM: vault [`CCB4KVYO…TKTN`](https://stellar.expert/explorer/public/contract/CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN), recorded in [`evidence/mainnet.json`](evidence/mainnet.json) by `npm run mainnet` (`sdk/scripts/mainnet.ts`). Amounts are small and the treasury is the fee payer's own account. Each refusal is set up so the token transfer itself would succeed, so only the policy says no.
+
+| What | Result | Transaction |
+|---|---|---|
+| Deploy (WASM `d9064629…`, 2 XLM a day, treasury only) | live | [`b86223c4…c530`](https://stellar.expert/explorer/public/tx/b86223c43e26d516e9abf82651b31476d917aaa2545d0f781f2709c42557c530) |
+| Deposit, customer 1001, 1 XLM | credited by `to_muxed_id` | [`5c5e69b1…2156`](https://stellar.expert/explorer/public/tx/5c5e69b1048c9be802e73da726577eaa78f1b6df16e929b9cf6d60848a512156) |
+| Deposit, customer 1002, 0.5 XLM | credited by `to_muxed_id` | [`4ae455dd…00b0`](https://stellar.expert/explorer/public/tx/4ae455dd13f2b604a30baa42e4e2c7ca9666f25a8adf3a0fde81fc37d27f00b0) |
+| Deposit, customer 1003, 1 XLM | credited by `to_muxed_id` | [`44e80e81…5794`](https://stellar.expert/explorer/public/tx/44e80e813f07c221fab6eb009dd90e9f72a80dc2afeced7f27090cdcb7cd5794) |
+| Withdrawal, Ed25519 only | refused, `Error(Auth, InvalidAction)` | simulation |
+| Withdrawal, both keys, 0.5 XLM to the treasury | released | [`34e022e0…7990`](https://stellar.expert/explorer/public/tx/34e022e05fef2ff2fbd940b805b1eb6384b3630b77d79d5b067855cb23527990) |
+| Withdrawal, both keys, 0.9 XLM to the treasury | released (1.4 of 2 XLM used) | [`59f2ede9…0ce3`](https://stellar.expert/explorer/public/tx/59f2ede926e3550a8f81ab3c27d21720d15810eda334d320d59cb27a11690ce3) |
+| Both keys, to an existing account not on the list | refused, `DestinationNotAllowed` | simulation |
+| Both keys, 1 XLM more the same day | refused, `OverDailyLimit` | simulation |
+
+The whole run cost the treasury 20.42 XLM. Fees charged: WASM upload 17.79 XLM (one-off, 16 KB), deploy 0.46 XLM, a hybrid withdrawal about 0.035 XLM, a deposit under 0.04 XLM. The rest is 1.1 XLM still in the vault and 1 XLM in the guardian's account. Deploying another vault from the same WASM costs only the deploy.
 
 ## Two keys, two machines: the CLI
 
@@ -177,7 +195,7 @@ CI runs on every push: `cargo fmt --check`, `clippy -D warnings`, contract tests
 
 ## Limits
 
-- Testnet only, not audited.
+- Not audited. The mainnet vault holds a few XLM for evidence only; do not send funds to it.
 - Withdrawals are not tagged with a customer, so they count against the vault as a whole. Assigning them to a customer is the custodian's own bookkeeping.
 - Balances are rebuilt from public RPC events, which expire after about 7 days. After that the site shows the recorded run and `verify` skips that check; a production custodian would run its own indexer or archive RPC.
 - Contract errors from `__check_auth` reach clients as `Error(Auth, InvalidAction)`; the SDK names the cause from the simulation's diagnostic events, which public RPC returns.

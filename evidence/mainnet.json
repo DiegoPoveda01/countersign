@@ -1,0 +1,86 @@
+{
+  "network": "mainnet",
+  "generatedAt": "2026-12-19T19:04:28.473Z",
+  "vault": "CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN",
+  "deployLedger": 66083135,
+  "wasmHash": "d9064629c0a20316ccd9842c9615dbefdf4635bc8a5fedd98ac220ae87039ab1",
+  "signers": {
+    "ed25519": "1efa2be82146b1d1a0b1a81e7ac28e5e6e49c7401c9763655d61aeb752c5d467",
+    "mlDsa65Sha256": "33edfb851af26fcc0c5f5e42c107f6eb275bf137fad9a35674936a3cdd8f122c"
+  },
+  "policy": {
+    "asset": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+    "dailyLimit": "20000000",
+    "delaySeconds": 86400,
+    "treasury": "GCAG7CGCXSPAT5LYCPUVTRP5YM6GVOZFEQ2E3CTECU3XTXVAOR4XFNKT",
+    "guardian": "GCBWCJM2O2MCXQOS4SFGXGYVFAEN7NCQLIHWCWL44QUDW22VQZTVTRSO",
+    "recovery": "GANCN7WR7N24T5TELIGPUIKDGUVYL4US2WFIHHGGGNAO4VYFRXU62E52"
+  },
+  "deposits": [
+    {
+      "customerId": "1001",
+      "address": "WCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7SAAAAAAAAAAD5FTEC",
+      "amount": "10000000",
+      "hash": "5c5e69b1048c9be802e73da726577eaa78f1b6df16e929b9cf6d60848a512156"
+    },
+    {
+      "customerId": "1002",
+      "address": "WCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7SAAAAAAAAAAD5ICXC",
+      "amount": "5000000",
+      "hash": "4ae455dd13f2b604a30baa42e4e2c7ca9666f25a8adf3a0fde81fc37d27f00b0"
+    },
+    {
+      "customerId": "1003",
+      "address": "WCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7SAAAAAAAAAAD5MSGC",
+      "amount": "10000000",
+      "hash": "44e80e813f07c221fab6eb009dd90e9f72a80dc2afeced7f27090cdcb7cd5794"
+    }
+  ],
+  "withdrawal": {
+    "to": "GCAG7CGCXSPAT5LYCPUVTRP5YM6GVOZFEQ2E3CTECU3XTXVAOR4XFNKT",
+    "amount": "5000000",
+    "ok": true,
+    "hash": "34e022e05fef2ff2fbd940b805b1eb6384b3630b77d79d5b067855cb23527990",
+    "envelopeBytes": 4688,
+    "cpuInstructions": 4783040
+  },
+  "actions": [
+    {
+      "name": "deploy",
+      "hash": "b86223c43e26d516e9abf82651b31476d917aaa2545d0f781f2709c42557c530"
+    },
+    {
+      "name": "withdraw 0.5 XLM to treasury",
+      "hash": "34e022e05fef2ff2fbd940b805b1eb6384b3630b77d79d5b067855cb23527990"
+    },
+    {
+      "name": "withdraw 0.9 XLM to treasury (within the limit)",
+      "hash": "59f2ede926e3550a8f81ab3c27d21720d15810eda334d320d59cb27a11690ce3"
+    }
+  ],
+  "refusals": [
+    {
+      "name": "Ed25519 key alone",
+      "error": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "both keys, unapproved destination (an existing account)",
+      "error": "DestinationNotAllowed"
+    },
+    {
+      "name": "both keys, over the daily limit (1.4 of 2 XLM spent, 1 more asked)",
+      "error": "OverDailyLimit"
+    }
+  ],
+  "balanceAfter": "11000000",
+  "treasuryCostXlm": "20.4216811",
+  "web": {
+    "vaultTopic": "AAAAEgAAAAGDxVcOAKlN/eDnb6ulrJPE0XOWGicj4TnyQC2yVvEB+Q==",
+    "stateKeys": {
+      "instance": "AAAABgAAAAGDxVcOAKlN/eDnb6ulrJPE0XOWGicj4TnyQC2yVvEB+QAAABQAAAAB",
+      "limit": "AAAABgAAAAGDxVcOAKlN/eDnb6ulrJPE0XOWGicj4TnyQC2yVvEB+QAAABAAAAABAAAAAgAAAA8AAAAFTGltaXQAAAAAAAASAAAAASW0/NhZrsL6Y0hDjEibPDwQyYttIb5P08swy2iVPvl3AAAAAQ==",
+      "spent": "AAAABgAAAAGDxVcOAKlN/eDnb6ulrJPE0XOWGicj4TnyQC2yVvEB+QAAABAAAAABAAAAAgAAAA8AAAAFU3BlbnQAAAAAAAASAAAAASW0/NhZrsL6Y0hDjEibPDwQyYttIb5P08swy2iVPvl3AAAAAQ=="
+    }
+  },
+  "costNote": "Treasury went from 30.0001 to 9.5784189 XLM. Of the 20.42 XLM: 1.1 XLM is still in the vault, 1 XLM funds the guardian account, the rest is fees and rent (almost all of it the one-off WASM upload)."
+}
