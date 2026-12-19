@@ -311,10 +311,56 @@ export default function Home() {
           </div>
         </section>
 
+        <section id="compare" className="border-b border-line">
+          <div className={`${wrap} py-28`}>
+            <Eyebrow n="05">Compared</Eyebrow>
+            <Words text="Why not wait?" className={h2} />
+            <Reveal delay={0.15}>
+              <p className={lead}>
+                Every account&apos;s public key is already on the ledger. The day a quantum computer can turn one into a
+                private key, a wallet guarded only by Ed25519 is open, and moving an omnibus wallet takes a custodian
+                months. Countersign keeps Ed25519 as well, in case the new scheme is the one that breaks.
+              </p>
+            </Reveal>
+            <Reveal delay={0.1}>
+              <div className="mt-10 overflow-x-auto">
+                <table className="w-full min-w-[760px] border-collapse font-mono text-[13px]">
+                  <thead>
+                    <tr className="text-left text-xs text-faint">
+                      {["", "Stellar multisig", "MPC wallet", "ML-DSA key alone", "Countersign"].map((h) => (
+                        <th key={h} className={`border-b border-line-2 py-2.5 pr-3 font-medium ${h === "Countersign" ? "text-accent" : ""}`}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="text-soft">
+                    {COMPARE.map(([what, ...cells]) => (
+                      <tr key={what}>
+                        <Td className="text-muted">{what}</Td>
+                        {cells.map((c, i) => (
+                          <Td key={i} className={c.startsWith("yes") ? "text-green" : c.startsWith("no") ? "text-red" : ""}>
+                            {c}
+                          </Td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-4 max-w-[760px] font-mono text-xs leading-relaxed text-faint">
+                Countersign figures are fees charged on mainnet: {MAINNET.costs.withdrawal} XLM a withdrawal, a{" "}
+                {MAINNET.costs.deploy} XLM deploy, and a {MAINNET.costs.upload} XLM code upload paid once per network.
+                Refused withdrawals fail in simulation and cost nothing.
+              </p>
+            </Reveal>
+          </div>
+        </section>
+
         <section id="sandbox" className="border-b border-line">
           <div className={`${wrap} grid gap-12 py-28 lg:grid-cols-[1fr_1.2fr]`}>
             <div>
-              <Eyebrow n="05">Try it</Eyebrow>
+              <Eyebrow n="06">Try it</Eyebrow>
               <Words text="Break it yourself." className={h2} />
               <Reveal delay={0.15}>
                 <p className={lead}>
@@ -332,7 +378,7 @@ export default function Home() {
         <section>
           <div className={`${wrap} grid items-center gap-12 py-32 lg:grid-cols-[1.2fr_1fr]`}>
             <div>
-              <Eyebrow n="06">Next</Eyebrow>
+              <Eyebrow n="07">Next</Eyebrow>
               <Words
                 text="Move the omnibus wallet before the quantum computer arrives."
                 className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}
@@ -370,6 +416,14 @@ export default function Home() {
     </>
   );
 }
+
+const COMPARE = [
+  ["A quantum computer derives the Ed25519 key", "no, funds move", "no, it signs Ed25519 too", "yes, still safe", "yes, still safe"],
+  ["A flaw is found in ML-DSA", "yes, not used", "yes, not used", "no, funds move", "yes, Ed25519 still needed"],
+  ["One stolen key", "yes, below the threshold", "yes, one share", "no, funds move", "yes, both keys needed"],
+  ["Allowlist, daily limit, 24 h delay", "no, thresholds only", "off chain, in the vendor's servers", "no", "yes, in the contract"],
+  ["Fee per withdrawal", "0.00001 XLM", "0.00001 XLM plus the vendor", "a contract like this one", `${MAINNET.costs.withdrawal} XLM`],
+] as const;
 
 function Td({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <td className={`border-b border-line py-3 pr-3 ${className}`}>{children}</td>;
