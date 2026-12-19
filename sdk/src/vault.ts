@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   Account,
   Address,
@@ -14,10 +15,11 @@ import {
   scValToNative,
   StrKey,
   type Transaction,
-  type xdr,
+  xdr,
 } from "@stellar/stellar-sdk";
 import { depositAddress } from "./muxed.ts";
-import type { Signer } from "./signer.ts";
+import type { HybridSignature, Signer } from "./signer.ts";
+import { fromHex, toHex } from "./keys.ts";
 import { toMovement, type Movement } from "./ledger.ts";
 
 export interface VaultOptions {
@@ -41,7 +43,61 @@ export interface WithdrawParams {
 
 export type WithdrawResult =
   | { ok: true; hash: string; envelopeBytes: number; cpuInstructions: number }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; error?: VaultErrorName };
+
+/** The contract's `VaultError` codes, by number. */
+export const VAULT_ERRORS = {
+  1: "NotInitialized",
+  2: "Frozen",
+  3: "DestinationNotAllowed",
+  4: "OverDailyLimit",
+  5: "NotPermitted",
+  6: "NoRecovery",
+  7: "RecoveryNotReady",
+  8: "InvalidAmount",
+} as const;
+export type VaultErrorName = (typeof VAULT_ERRORS)[keyof typeof VAULT_ERRORS];
+
+/** A call waiting for signatures; JSON-safe, so it can travel between machines. */
+export interface PreparedCall {
+  network: string;
+  vault: string;
+  contract: string;
+  method: string;
+  /** Base64 ScVal XDR. */
+  args: string[];
+  feePayer: string;
+  validUntil: number;
+  /** Base64 SorobanAuthorizationEntry XDR, signature still empty. */
+  entries: string[];
+  /** Hex, one 32-byte payload per entry: what both keys sign. */
+  payloads: string[];
+}
+
+export interface DeployParams extends Omit<VaultOptions, "contractId"> {
+  wasmHash: Uint8Array;
+  signers: { ed: Uint8Array; pq: Uint8Array };
+  /** May freeze the vault and veto pending changes; cannot move funds. */
+  guardian: string;
+  /** May propose new keys, installed after `delay`. */
+  recovery: string;
+  /** Seconds a policy loosening or a recovery waits. */
+  delay: number;
+  limits: Record<string, bigint>;
+  allowed: string[];
+  /** Pays fees and deploys. Gets no power over the vault. */
+  feePayer: Keypair;
+}
+
+export interface AssetPolicy {
+  /** Daily withdrawal limit in the asset's smallest unit. */
+  limit: bigint;
+  spentToday: bigint;
+  /** A raise waiting for the delay; 0 if none. */
+  pendingLimit: bigint;
+  /** Unix time the raise applies; 0 if none. */
+  pendingEta: number;
+}
 
 const TESTNET_RPC = "https://soroban-testnet.stellar.org";
 
@@ -59,6 +115,45 @@ export class Vault {
   /** Testnet by default. */
   static connect(opts: VaultOptions): Vault {
     return new Vault(opts);
+  }
+
+  /** Uploads the vault WASM; returns its SHA-256 hash, which `deploy` takes. */
+  static async upload(wasm: Uint8Array, feePayer: Keypair, opts: Omit<VaultOptions, "contractId"> = {}): Promise<Uint8Array> {
+    const v = new Vault({ ...opts, contractId: "" });
+    await v.sendAs(feePayer, Operation.uploadContractWasm({ wasm: Buffer.from(wasm) }));
+    return createHash("sha256").update(wasm).digest();
+  }
+
+  /**
+   * Deploys a vault. The starting `limits` (asset contract id -> daily limit in
+   * the asset's smallest unit) and `allowed` destinations apply immediately;
+   * later loosening waits `delay` seconds.
+   */
+  static async deploy(p: DeployParams): Promise<{ vault: Vault; hash: string }> {
+    const v = new Vault({ ...p, contractId: "" });
+    const entry = (k: string, val: xdr.ScVal) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val });
+    // ScMap keys must be sorted: delay < guardian < recovery.
+    const config = xdr.ScVal.scvMap([
+      entry("delay", nativeToScVal(p.delay, { type: "u64" })),
+      entry("guardian", new Address(p.guardian).toScVal()),
+      entry("recovery", new Address(p.recovery).toScVal()),
+    ]);
+    const limits = xdr.ScVal.scvMap(
+      Object.entries(p.limits)
+        .map(([asset, amount]) => ({ key: new Address(asset).toScVal(), amount }))
+        .sort((a, b) => Buffer.compare(a.key.toXDR(), b.key.toXDR()))
+        .map(({ key, amount }) => new xdr.ScMapEntry({ key, val: nativeToScVal(amount, { type: "i128" }) })),
+    );
+    const allowed = xdr.ScVal.scvVec(p.allowed.map((a) => new Address(a).toScVal()));
+    const op = Operation.createCustomContract({
+      address: new Address(p.feePayer.publicKey()),
+      wasmHash: Buffer.from(p.wasmHash),
+      salt: Buffer.from(Keypair.random().rawPublicKey()),
+      constructorArgs: [signersScVal(p.signers), config, limits, allowed],
+    });
+    const { hash, retval } = await v.sendAs(p.feePayer, op);
+    const contractId = Address.fromScVal(retval!).toString();
+    return { vault: new Vault({ ...p, contractId }), hash };
   }
 
   get nativeAsset(): string {
@@ -116,49 +211,219 @@ export class Vault {
   /**
    * Moves funds out of the vault. The asset contract asks the vault to
    * authorize the transfer; the vault's `__check_auth` accepts only when both
-   * signatures verify. A rejected authorization is returned, not thrown.
+   * signatures verify and the transfer fits the policy (approved destination,
+   * daily limit, not frozen). A rejection is returned, not thrown.
    */
   async withdraw(p: WithdrawParams): Promise<WithdrawResult> {
-    const asset = p.asset ?? this.nativeAsset;
     const args = [
       new Address(this.contractId).toScVal(),
       new Address(p.to).toScVal(),
       nativeToScVal(p.amount, { type: "i128" }),
     ];
-    const build = async (auth?: xdr.SorobanAuthorizationEntry[]) => {
-      const source = await this.server.getAccount(p.feePayer.publicKey());
-      return new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: this.networkPassphrase })
-        .addOperation(Operation.invokeContractFunction({ contract: asset, function: "transfer", args, auth }))
-        .setTimeout(120)
-        .build();
-    };
+    return this.invoke({ contract: p.asset ?? this.nativeAsset, method: "transfer", args, signer: p.signer, feePayer: p.feePayer });
+  }
 
-    // 1. Record which authorizations the transfer needs.
-    const recorded = await this.server.simulateTransaction(await build());
-    if (rpc.Api.isSimulationError(recorded)) return { ok: false, reason: recorded.error };
+  /** `prepare` for a withdrawal: the Ed25519 and ML-DSA-65 halves can then be signed apart. */
+  prepareWithdrawal(p: { to: string; amount: bigint; feePayer: string; asset?: string; validFor?: number }) {
+    const args = [
+      new Address(this.contractId).toScVal(),
+      new Address(p.to).toScVal(),
+      nativeToScVal(p.amount, { type: "i128" }),
+    ];
+    return this.prepare({ contract: p.asset ?? this.nativeAsset, method: "transfer", args, feePayer: p.feePayer, validFor: p.validFor });
+  }
 
-    // 2. Sign each one with both keys.
-    const validUntil = (await this.server.getLatestLedger()).sequence + 100;
-    const auth = await Promise.all(
+  // ---- Policy changes: the vault authorizes these itself, so both keys sign.
+
+  /** Lowering applies now; raising applies after the vault's delay. */
+  setLimit(asset: string, amount: bigint, signer: Signer, feePayer: Keypair) {
+    return this.self("set_limit", [new Address(asset).toScVal(), nativeToScVal(amount, { type: "i128" })], signer, feePayer);
+  }
+  /** The destination can receive funds once the vault's delay has passed. */
+  allow(destination: string, signer: Signer, feePayer: Keypair) {
+    return this.self("allow", [new Address(destination).toScVal()], signer, feePayer);
+  }
+  disallow(destination: string, signer: Signer, feePayer: Keypair) {
+    return this.self("disallow", [new Address(destination).toScVal()], signer, feePayer);
+  }
+  unfreeze(signer: Signer, feePayer: Keypair) {
+    return this.self("unfreeze", [], signer, feePayer);
+  }
+  cancelRecovery(signer: Signer, feePayer: Keypair) {
+    return this.self("cancel_recovery", [], signer, feePayer);
+  }
+  rotate(next: { ed: Uint8Array; pq: Uint8Array }, signer: Signer, feePayer: Keypair) {
+    return this.self("rotate", [bytes(next.ed), bytes(next.pq)], signer, feePayer);
+  }
+
+  // ---- Guardian and recovery: classical accounts, signing as the tx source.
+
+  /** Stops all withdrawals. Signed by the guardian account. */
+  freeze(guardian: Keypair) {
+    return this.callAs(guardian, "freeze", []);
+  }
+  /** Cancels a pending destination or limit raise. Signed by the guardian account. */
+  veto(target: string, guardian: Keypair) {
+    return this.callAs(guardian, "veto", [new Address(target).toScVal()]);
+  }
+  /** Proposes a new key pair, installed after the delay unless the current keys cancel it. */
+  startRecovery(next: { ed: Uint8Array; pq: Uint8Array }, recovery: Keypair) {
+    return this.callAs(recovery, "start_recovery", [signersScVal(next)]);
+  }
+  /** Anyone can install a recovery once its delay has passed. */
+  finishRecovery(feePayer: Keypair) {
+    return this.callAs(feePayer, "finish_recovery", []);
+  }
+
+  // ---- Policy reads.
+
+  async policy(asset = this.nativeAsset): Promise<AssetPolicy> {
+    const p = (await this.read(this.contractId, "policy", [new Address(asset).toScVal()])) as Record<string, bigint>;
+    return { limit: p.limit, spentToday: p.spent_today, pendingLimit: p.pending_limit, pendingEta: Number(p.pending_eta) };
+  }
+  async config(): Promise<{ guardian: string; recovery: string; delay: number }> {
+    const c = (await this.read(this.contractId, "config", [])) as { guardian: string; recovery: string; delay: bigint };
+    return { ...c, delay: Number(c.delay) };
+  }
+  async frozen(): Promise<boolean> {
+    return (await this.read(this.contractId, "frozen", [])) as boolean;
+  }
+  /** Unix time from which `destination` may receive funds, or null if it is not approved. */
+  async allowedFrom(destination: string): Promise<number | null> {
+    const t = await this.read(this.contractId, "allowed_from", [new Address(destination).toScVal()]);
+    return t == null ? null : Number(t);
+  }
+  async recovery(): Promise<{ ed: Uint8Array; pqSha256: string; eta: number } | null> {
+    const r = (await this.read(this.contractId, "recovery", [])) as
+      | { signers: { ed: Uint8Array; pq: Uint8Array }; eta: bigint }
+      | undefined;
+    if (!r) return null;
+    const pqSha256 = createHash("sha256").update(r.signers.pq).digest("hex");
+    return { ed: r.signers.ed, pqSha256, eta: Number(r.eta) };
+  }
+
+  private self(method: string, args: xdr.ScVal[], signer: Signer, feePayer: Keypair) {
+    return this.invoke({ contract: this.contractId, method, args, signer, feePayer });
+  }
+
+  /**
+   * Calls any contract function whose authorization the vault must give,
+   * signing every vault authorization entry with `signer`.
+   */
+  async invoke(p: { contract: string; method: string; args: xdr.ScVal[]; signer: Signer; feePayer: Keypair }): Promise<WithdrawResult> {
+    const req = await this.prepare({ ...p, feePayer: p.feePayer.publicKey() });
+    if ("ok" in req) return req;
+    return this.submitPrepared(req, req.payloads.map((h) => p.signer(fromHex(h))), p.feePayer);
+  }
+
+  /**
+   * First half of a call the vault must authorize: records the authorization
+   * entries and returns the payloads to sign. The result is plain JSON, so the
+   * Ed25519 and ML-DSA-65 halves can be signed on different machines.
+   */
+  async prepare(p: {
+    contract: string;
+    method: string;
+    args: xdr.ScVal[];
+    /** Public key of the account that will pay the fee and send the transaction. */
+    feePayer: string;
+    /** Ledgers the signatures stay valid for (about 5 s each). Default 720, one hour. */
+    validFor?: number;
+  }): Promise<PreparedCall | Extract<WithdrawResult, { ok: false }>> {
+    const call = { contract: p.contract, method: p.method, args: p.args.map((a) => a.toXDR("base64")) };
+    const recorded = await this.server.simulateTransaction(await this.build(call, p.feePayer));
+    if (rpc.Api.isSimulationError(recorded)) return failure(recorded.error, recorded.events) as Extract<WithdrawResult, { ok: false }>;
+
+    const validUntil = (await this.server.getLatestLedger()).sequence + (p.validFor ?? 720);
+    const payloads: string[] = [];
+    const entries = await Promise.all(
       (recorded.result?.auth ?? []).map((entry) =>
-        authorizeEntry(entry, async (_preimage, payload) => ({
-          signatureScVal: hybridScVal(p.signer(payload)),
-        }), validUntil, this.networkPassphrase),
+        authorizeEntry(entry, async (_preimage, payload) => {
+          payloads.push(toHex(payload));
+          return { signatureScVal: xdr.ScVal.scvVoid() };
+        }, validUntil, this.networkPassphrase),
       ),
     );
+    return {
+      network: this.networkPassphrase,
+      vault: this.contractId,
+      ...call,
+      feePayer: p.feePayer,
+      validUntil,
+      entries: entries.map((e) => e.toXDR("base64")),
+      payloads,
+    };
+  }
 
-    // 3. Simulate again with real signatures: this runs __check_auth.
-    const unsigned = await build(auth);
+  /**
+   * Second half: attaches one hybrid signature per payload, simulates (this
+   * runs `__check_auth` and the policy) and submits.
+   */
+  async submitPrepared(req: PreparedCall, signatures: HybridSignature[], feePayer: Keypair): Promise<WithdrawResult> {
+    if (feePayer.publicKey() !== req.feePayer) throw new Error(`prepared for fee payer ${req.feePayer}`);
+    if (signatures.length !== req.entries.length) throw new Error("one signature per payload is needed");
+    const auth = await Promise.all(
+      req.entries.map((e, i) =>
+        authorizeEntry(xdr.SorobanAuthorizationEntry.fromXDR(e, "base64"), async (_preimage, payload) => {
+          if (toHex(payload) !== req.payloads[i]) throw new Error("payload changed since prepare");
+          return { signatureScVal: hybridScVal(signatures[i]) };
+        }, req.validUntil, this.networkPassphrase),
+      ),
+    );
+    const unsigned = await this.build(req, feePayer.publicKey(), auth);
     const sim = await this.server.simulateTransaction(unsigned);
-    if (rpc.Api.isSimulationError(sim)) return { ok: false, reason: sim.error };
+    if (rpc.Api.isSimulationError(sim)) return failure(sim.error, sim.events);
 
     const tx = rpc.assembleTransaction(unsigned, sim).build();
-    tx.sign(p.feePayer);
+    tx.sign(feePayer);
     const hash = await this.submit(tx);
     return {
       ok: true,
       hash,
       envelopeBytes: tx.toEnvelope().toXDR().length,
+      cpuInstructions: Number(sim.transactionData.build().resources.instructions),
+    };
+  }
+
+  private async build(
+    call: { contract: string; method: string; args: string[] },
+    feePayer: string,
+    auth?: xdr.SorobanAuthorizationEntry[],
+  ) {
+    const source = await this.server.getAccount(feePayer);
+    const args = call.args.map((a) => xdr.ScVal.fromXDR(a, "base64"));
+    return new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: this.networkPassphrase })
+      .addOperation(Operation.invokeContractFunction({ contract: call.contract, function: call.method, args, auth }))
+      .setTimeout(120)
+      .build();
+  }
+
+  /** Calls a vault function as a classical account that is also the tx source. */
+  private async callAs(account: Keypair, method: string, args: xdr.ScVal[]): Promise<WithdrawResult> {
+    try {
+      const r = await this.sendAs(account, new Contract(this.contractId).call(method, ...args));
+      return { ok: true, hash: r.hash, envelopeBytes: r.envelopeBytes, cpuInstructions: r.cpuInstructions };
+    } catch (e) {
+      if (e instanceof SimulationFailed) return failure(e.message, e.events);
+      throw e;
+    }
+  }
+
+  /** Simulates, signs as `account` (the tx source) and submits one operation. */
+  private async sendAs(account: Keypair, op: xdr.Operation) {
+    const source = await this.server.getAccount(account.publicKey());
+    const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: this.networkPassphrase })
+      .addOperation(op)
+      .setTimeout(120)
+      .build();
+    const sim = await this.server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) throw new SimulationFailed(sim.error, sim.events);
+    const ready = rpc.assembleTransaction(tx, sim).build();
+    ready.sign(account);
+    return {
+      hash: await this.submit(ready),
+      retval: sim.result?.retval,
+      envelopeBytes: ready.toEnvelope().toXDR().length,
       cpuInstructions: Number(sim.transactionData.build().resources.instructions),
     };
   }
@@ -184,6 +449,37 @@ export class Vault {
     if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
     return scValToNative(sim.result!.retval);
   }
+}
+
+class SimulationFailed extends Error {
+  events: xdr.DiagnosticEvent[];
+  constructor(message: string, events: xdr.DiagnosticEvent[] = []) {
+    super(message);
+    this.events = events;
+  }
+}
+
+/**
+ * A refusal, named after the vault's error code when there is one. RPC puts
+ * the contract's error in the simulation's diagnostic events, not in its text.
+ */
+function failure(reason: string, events: xdr.DiagnosticEvent[] = []): WithdrawResult {
+  const wire = JSON.stringify(
+    events.map((d) => d.toXdrObject()),
+    (_k, v) => (typeof v === "bigint" ? v.toString() : v),
+  );
+  const code = Number(/"contractCode":(\d+)/.exec(wire)?.[1] ?? /Error\(Contract, #(\d+)\)/.exec(reason)?.[1]);
+  return { ok: false, reason, error: VAULT_ERRORS[code as keyof typeof VAULT_ERRORS] };
+}
+
+const bytes = (b: Uint8Array) => nativeToScVal(Buffer.from(b));
+
+/** Encodes a key pair as the contract's `Signers` struct. */
+export function signersScVal(s: { ed: Uint8Array; pq: Uint8Array }): xdr.ScVal {
+  return nativeToScVal(
+    { ed: Buffer.from(s.ed), pq: Buffer.from(s.pq) },
+    { type: { ed: ["symbol", null], pq: ["symbol", null] } },
+  );
 }
 
 /** Encodes the signature as the contract's `HybridSig` struct (a symbol-keyed map). */
