@@ -17,7 +17,7 @@ export function depositAddress(vaultId: string, customerId: bigint): string {
 export function parseDepositAddress(address: string): { vaultId: string; customerId: bigint } {
   const raw = StrKey.decodeMuxedContract(address);
   return {
-    vaultId: StrKey.encodeContract(Buffer.from(raw.subarray(0, 32))),
+    vaultId: StrKey.encodeContract(raw.slice(0, 32)),
     customerId: new DataView(raw.buffer, raw.byteOffset).getBigUint64(32),
   };
 }

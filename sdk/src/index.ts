@@ -24,3 +24,5 @@ export {
   type VaultKeys,
   type PublicKeys,
 } from "./keys.ts";
+// The fee payer, guardian and recovery are plain Stellar accounts.
+export { Keypair } from "@stellar/stellar-sdk";

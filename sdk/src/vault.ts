@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256 } from "@noble/hashes/sha2.js";
 import {
   Account,
   Address,
@@ -120,8 +120,8 @@ export class Vault {
   /** Uploads the vault WASM; returns its SHA-256 hash, which `deploy` takes. */
   static async upload(wasm: Uint8Array, feePayer: Keypair, opts: Omit<VaultOptions, "contractId"> = {}): Promise<Uint8Array> {
     const v = new Vault({ ...opts, contractId: "" });
-    await v.sendAs(feePayer, Operation.uploadContractWasm({ wasm: Buffer.from(wasm) }));
-    return createHash("sha256").update(wasm).digest();
+    await v.sendAs(feePayer, Operation.uploadContractWasm({ wasm }));
+    return sha256(wasm);
   }
 
   /**
@@ -141,14 +141,14 @@ export class Vault {
     const limits = xdr.ScVal.scvMap(
       Object.entries(p.limits)
         .map(([asset, amount]) => ({ key: new Address(asset).toScVal(), amount }))
-        .sort((a, b) => Buffer.compare(a.key.toXDR(), b.key.toXDR()))
+        .sort((a, b) => compareBytes(a.key.toXDR(), b.key.toXDR()))
         .map(({ key, amount }) => new xdr.ScMapEntry({ key, val: nativeToScVal(amount, { type: "i128" }) })),
     );
     const allowed = xdr.ScVal.scvVec(p.allowed.map((a) => new Address(a).toScVal()));
     const op = Operation.createCustomContract({
       address: new Address(p.feePayer.publicKey()),
-      wasmHash: Buffer.from(p.wasmHash),
-      salt: Buffer.from(Keypair.random().rawPublicKey()),
+      wasmHash: p.wasmHash,
+      salt: Keypair.random().rawPublicKey(),
       constructorArgs: [signersScVal(p.signers), config, limits, allowed],
     });
     const { hash, retval } = await v.sendAs(p.feePayer, op);
@@ -206,6 +206,16 @@ export class Vault {
       const cursor = page.cursor;
       page = await retryBusy(() => this.server.getEvents({ cursor, filters, limit: 200 }));
     }
+  }
+
+  /** Pays `amount` from a classical account into a customer's deposit address. Returns the tx hash. */
+  async deposit(p: { customerId: bigint; amount: bigint; from: Keypair; asset?: string }): Promise<string> {
+    const args = [
+      new Address(p.from.publicKey()).toScVal(),
+      new Address(this.depositAddress(p.customerId)).toScVal(),
+      nativeToScVal(p.amount, { type: "i128" }),
+    ];
+    return (await this.sendAs(p.from, new Contract(p.asset ?? this.nativeAsset).call("transfer", ...args))).hash;
   }
 
   /**
@@ -298,7 +308,7 @@ export class Vault {
       | { signers: { ed: Uint8Array; pq: Uint8Array }; eta: bigint }
       | undefined;
     if (!r) return null;
-    const pqSha256 = createHash("sha256").update(r.signers.pq).digest("hex");
+    const pqSha256 = toHex(sha256(r.signers.pq));
     return { ed: r.signers.ed, pqSha256, eta: Number(r.eta) };
   }
 
@@ -472,12 +482,12 @@ function failure(reason: string, events: xdr.DiagnosticEvent[] = []): WithdrawRe
   return { ok: false, reason, error: VAULT_ERRORS[code as keyof typeof VAULT_ERRORS] };
 }
 
-const bytes = (b: Uint8Array) => nativeToScVal(Buffer.from(b));
+const bytes = (b: Uint8Array) => nativeToScVal(b);
 
 /** Encodes a key pair as the contract's `Signers` struct. */
 export function signersScVal(s: { ed: Uint8Array; pq: Uint8Array }): xdr.ScVal {
   return nativeToScVal(
-    { ed: Buffer.from(s.ed), pq: Buffer.from(s.pq) },
+    { ed: s.ed, pq: s.pq },
     { type: { ed: ["symbol", null], pq: ["symbol", null] } },
   );
 }
@@ -485,7 +495,7 @@ export function signersScVal(s: { ed: Uint8Array; pq: Uint8Array }): xdr.ScVal {
 /** Encodes the signature as the contract's `HybridSig` struct (a symbol-keyed map). */
 function hybridScVal(sig: { ed: Uint8Array; pq: Uint8Array }): xdr.ScVal {
   return nativeToScVal(
-    { ed: Buffer.from(sig.ed), pq: Buffer.from(sig.pq) },
+    { ed: sig.ed, pq: sig.pq },
     { type: { ed: ["symbol", null], pq: ["symbol", null] } },
   );
 }
@@ -508,4 +518,10 @@ async function retryBusy<T>(call: () => Promise<T>, attempts = 5): Promise<T> {
 const EVENT_WINDOW = 120_000;
 
 // Read-only simulation needs a source account but never loads or checks it.
-const NULL_ACCOUNT = StrKey.encodeEd25519PublicKey(Buffer.alloc(32));
+const NULL_ACCOUNT = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
+
+/** Byte order of two XDR encodings, as ScMap keys must be sorted. */
+function compareBytes(a: Uint8Array, b: Uint8Array): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+}

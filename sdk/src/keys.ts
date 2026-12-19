@@ -1,3 +1,4 @@
+import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Keypair } from "@stellar/stellar-sdk";
 
@@ -27,13 +28,13 @@ export function generateKeys(): VaultKeys {
 
 export function publicKeys(keys: VaultKeys): PublicKeys {
   return {
-    ed: Keypair.fromRawEd25519Seed(Buffer.from(keys.edSeed)).rawPublicKey(),
+    ed: Keypair.fromRawEd25519Seed(keys.edSeed).rawPublicKey(),
     pq: ml_dsa65.keygen(keys.pqSeed).publicKey,
   };
 }
 
-export const toHex = (b: Uint8Array) => Buffer.from(b).toString("hex");
-export const fromHex = (h: string) => new Uint8Array(Buffer.from(h, "hex"));
+export const toHex = (b: Uint8Array) => bytesToHex(b);
+export const fromHex = (h: string) => hexToBytes(h);
 
 export function keysToJSON(keys: VaultKeys) {
   return { edSeed: toHex(keys.edSeed), pqSeed: toHex(keys.pqSeed) };
