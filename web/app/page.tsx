@@ -1,0 +1,205 @@
+import { VaultStory } from "@/components/vault-story";
+import { DEPOSITS, HYBRID_WITHDRAWAL, SIZES, VAULT_ID, contractUrl, short, txUrl } from "@/lib/evidence";
+
+const wrap = "mx-auto w-full max-w-[1180px] px-6 md:px-8";
+const h2 = "text-[clamp(32px,3.8vw,48px)] leading-[1.04] font-semibold tracking-[-0.035em]";
+const lead = "mt-4 max-w-[560px] text-[17px] leading-relaxed text-muted";
+
+export default function Home() {
+  const maxBytes = Math.max(...SIZES.map((s) => s.bytes));
+  return (
+    <>
+      <header className="fixed inset-x-0 top-0 z-20 border-b border-line bg-ink/85 backdrop-blur-sm">
+        <div className={`${wrap} flex items-center justify-between gap-4 py-4`}>
+          <a href="#" className="flex items-center gap-2.5">
+            <Logo />
+            <span className="text-[17px] font-semibold tracking-[-0.02em]">Strongroom</span>
+          </a>
+          <nav className="hidden gap-7 text-sm text-muted md:flex">
+            <a href="#how">How it works</a>
+            <a href="#integrate">Integrate</a>
+            <a href="#evidence">Evidence</a>
+          </nav>
+          <span className="rounded-md border border-[#1F3A2C] px-2 py-1 font-mono text-xs text-green">testnet</span>
+        </div>
+      </header>
+
+      <main>
+        <VaultStory />
+
+        <section id="how" className="border-b border-line">
+          <div className={`${wrap} py-24`}>
+            <h2 className={h2}>How a coin gets in, and how it gets out.</h2>
+            <p className={lead}>
+              Exchanges keep customer funds in one omnibus wallet. Strongroom makes that wallet quantum‑safe without
+              changing how deposits arrive.
+            </p>
+            <ol className="mt-12 grid border-t border-line-2 md:grid-cols-3">
+              {[
+                ["The customer gets an address", "CAP‑84 folds a customer id into the vault’s address. No account to open, no reserve to fund.", "vault + id 1003 = W…", "text-faint"],
+                ["The deposit is credited", "The transfer event names the customer, so the indexer knows whose balance to raise.", "transfer, to_muxed_id=1001", "text-amber"],
+                ["Withdrawals need both keys", "The vault’s __check_auth verifies Ed25519 and ML‑DSA‑65 over the same payload.", "ed25519 ok, ml_dsa_65 ok, released", "text-green"],
+              ].map(([t, b, code, color], i) => (
+                <li key={t} className={`py-7 md:px-7 ${i === 0 ? "md:pl-0" : "border-line-2 md:border-l"} ${i === 2 ? "md:pr-0" : ""}`}>
+                  <p className="font-mono text-[13px] text-faint">Step {i + 1}</p>
+                  <h3 className="mt-2.5 text-xl font-semibold tracking-[-0.02em]">{t}</h3>
+                  <p className="mt-2.5 text-[15px] leading-relaxed text-muted">{b}</p>
+                  <p className={`mt-4 font-mono text-xs ${color}`}>{code}</p>
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-20 grid gap-10 lg:grid-cols-[1fr_1.4fr]">
+              <div>
+                <h3 className="text-2xl font-semibold tracking-[-0.02em]">The price of the second key</h3>
+                <p className="mt-2.5 max-w-[380px] text-[15px] leading-relaxed text-muted">
+                  A post‑quantum signature is fifty times larger than Ed25519. Protocol 30 verifies it on chain anyway, and
+                  the whole withdrawal still fits in one transaction.
+                </p>
+              </div>
+              <dl className="font-mono text-[13px] text-soft">
+                {SIZES.map((s, i) => (
+                  <div key={s.label} className="grid grid-cols-[150px_1fr_64px] items-center gap-3.5 border-b border-line py-2.5 last:border-0 sm:grid-cols-[190px_1fr_70px]">
+                    <dt className="text-muted">{s.label}</dt>
+                    <span
+                      className="block h-2.5 min-w-[3px] rounded-sm"
+                      style={{
+                        width: `${(s.bytes / maxBytes) * 100}%`,
+                        background: ["#FFB000", "#2F6B4E", "#3DD68C", "#4A4C46"][i],
+                      }}
+                    />
+                    <dd className="text-right">{s.bytes.toLocaleString("en-US")} B</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        <section id="integrate" className="border-b border-line">
+          <div className={`${wrap} grid gap-12 py-24 lg:grid-cols-[1fr_1.3fr]`}>
+            <div>
+              <h2 className={h2}>Two signatures, one call.</h2>
+              <p className={lead}>The SDK builds the authorization, signs it with both keys and submits the transaction.</p>
+              <p className="mt-7 inline-flex rounded-lg border border-line-2 px-3.5 py-2.5 font-mono text-[13px] text-soft">
+                npm install strongroom-sdk
+              </p>
+              <p className="mt-3 font-mono text-xs text-faint">Package not on npm yet. It ships with the repo.</p>
+            </div>
+            <div className="overflow-hidden rounded-xl border border-line-2 bg-panel">
+              <p className="border-b border-line-2 px-5 py-3.5 font-mono text-[13px] text-soft">withdraw.ts</p>
+              <pre className="overflow-x-auto px-5 py-5 font-mono text-[13px] leading-[1.75] text-soft">
+                <span className="text-faint">import</span> {"{ Vault }"} <span className="text-faint">from</span>{" "}
+                <span className="text-amber">&quot;strongroom-sdk&quot;</span>;{"\n\n"}
+                <span className="text-faint">const</span> vault = Vault.connect(VAULT_ID, {"{ network: "}
+                <span className="text-amber">&quot;testnet&quot;</span>
+                {" });\n"}
+                <span className="text-faint">await</span> vault.withdraw({"{ to, amount: "}
+                <span className="text-amber">&quot;2&quot;</span>,{"\n  signers: [ed25519Key, mlDsa65Key] });"}
+              </pre>
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line-2 px-5 py-3.5 font-mono text-xs">
+                <div className="flex flex-wrap gap-2">
+                  <span className="rounded-md border border-[#5A2422] px-2 py-0.5 text-red">ed25519 only: rejected</span>
+                  <span className="rounded-md border border-[#1F3A2C] px-2 py-0.5 text-green">both keys: released</span>
+                </div>
+                <span className="text-faint">4,348 B</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="evidence" className="border-b border-line">
+          <div className={`${wrap} py-24`}>
+            <h2 className={h2}>Don’t trust the page. Check the ledger.</h2>
+            <p className={lead}>Each hash below opens on stellar.expert.</p>
+            <div className="mt-10 overflow-x-auto">
+              <table className="w-full min-w-[680px] border-collapse font-mono text-[13px]">
+                <thead>
+                  <tr className="text-left text-xs text-faint">
+                    {["What happened", "Amount", "Result", "Transaction"].map((h) => (
+                      <th key={h} className="border-b border-line-2 py-2.5 pr-3 font-medium">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="text-soft">
+                  {DEPOSITS.map((d) => (
+                    <tr key={d.hash}>
+                      <Td>Deposit, customer {d.customer}</Td>
+                      <Td>{d.amount} XLM</Td>
+                      <Td className="text-amber">credited by to_muxed_id</Td>
+                      <Td>
+                        <TxLink hash={d.hash} />
+                      </Td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <Td>Withdrawal, Ed25519 only</Td>
+                    <Td>{HYBRID_WITHDRAWAL.amount} XLM</Td>
+                    <Td className="text-red">rejected, InvalidAction</Td>
+                    <Td className="text-faint">failed in simulation</Td>
+                  </tr>
+                  <tr>
+                    <Td>Withdrawal, both keys</Td>
+                    <Td>{HYBRID_WITHDRAWAL.amount} XLM</Td>
+                    <Td className="text-green">released</Td>
+                    <Td>
+                      <TxLink hash={HYBRID_WITHDRAWAL.hash} />
+                    </Td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-5 font-mono text-xs break-all text-faint">
+              Vault contract{" "}
+              <a href={contractUrl(VAULT_ID)} target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
+                {VAULT_ID}
+              </a>
+            </p>
+          </div>
+        </section>
+
+        <section>
+          <div className={`${wrap} py-28`}>
+            <h2 className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}>
+              Move the omnibus wallet before the quantum computer arrives.
+            </h2>
+            <p className={lead}>Free on testnet. The same contract goes to mainnet once it has been audited.</p>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-line">
+        <div className={`${wrap} flex flex-wrap justify-between gap-x-8 gap-y-4 py-7 font-mono text-xs text-faint`}>
+          <span>Strongroom, built for Stellar Hacks: Full Orbit (2026). MIT licence.</span>
+          <span>Runs on Soroban, Protocol 30 (CAP‑84, CAP‑87).</span>
+          <span>Testnet only. Not audited.</span>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+function Td({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <td className={`border-b border-line py-3 pr-3 ${className}`}>{children}</td>;
+}
+
+function TxLink({ hash }: { hash: string }) {
+  return (
+    <a href={txUrl(hash)} target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
+      {short(hash)}
+    </a>
+  );
+}
+
+function Logo() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+      <circle cx="11" cy="11" r="9.5" fill="none" stroke="#FFB000" strokeWidth="1.5" />
+      <circle cx="7.8" cy="10" r="2.2" fill="none" stroke="#FFB000" strokeWidth="1.2" />
+      <circle cx="14.2" cy="10" r="2.2" fill="#FFB000" />
+      <path d="M8.5 15h5" stroke="#FFB000" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}

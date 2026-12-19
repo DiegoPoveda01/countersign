@@ -1,0 +1,8 @@
+node_modules/
+.next/
+out/
+target/
+.env*
+.vercel
+.DS_Store
+*.tsbuildinfo
