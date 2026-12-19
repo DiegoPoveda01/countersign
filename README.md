@@ -100,7 +100,17 @@ The same contract runs on Stellar mainnet with real XLM: vault [`CCB4KVYO…TKTN
 | Both keys, to an existing account not on the list | refused, `DestinationNotAllowed` | simulation |
 | Both keys, 1 XLM more the same day | refused, `OverDailyLimit` | simulation |
 
-The whole run cost the treasury 20.42 XLM. Fees charged: WASM upload 17.79 XLM (one-off, 16 KB), deploy 0.46 XLM, a hybrid withdrawal about 0.035 XLM, a deposit under 0.04 XLM. The rest is 1.1 XLM still in the vault and 1 XLM in the guardian's account. Deploying another vault from the same WASM costs only the deploy.
+What it cost, in fees actually charged on mainnet:
+
+| Step | XLM | How often |
+|---|---|---|
+| Upload the WASM (16 KB) | 17.79 | once per network; every later vault reuses it |
+| Deploy a vault | 0.46 | once per custodian |
+| Deposit | under 0.04 | per deposit, paid by the sender |
+| Hybrid withdrawal (4,688 bytes, 4.8M CPU instructions) | about 0.035 | per withdrawal |
+| Refused withdrawal | 0 | refused in simulation, never submitted |
+
+The whole run cost the treasury 20.42 XLM: those fees plus 1.1 XLM still in the vault and 1 XLM in the guardian's account. A deposit address costs nothing: it is computed, not created.
 
 ## Two keys, two machines: the CLI
 
@@ -159,10 +169,12 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 | Path | What |
 |---|---|
 | [`contracts/vault`](contracts/vault/src/lib.rs) | The Soroban vault: hybrid `__check_auth` with the policy, guardian, timelocked recovery. 16 KB of WASM. |
-| [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 24 tests: signatures (either key alone, foreign keys, wrong payload), destinations, daily limit and its reset, delays, freeze, veto, recovery and its cancellation, rotation, muxed deposits. |
+| [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 25 tests: signatures (either key alone, foreign keys, wrong payload), destinations, daily limit per asset and its reset, delays, freeze, veto, recovery and its cancellation, rotation, muxed deposits. |
 | [`sdk/`](sdk/src) | `countersign-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, balances per customer. |
+| [`sdk/test`](sdk/test) | SDK tests, including a prepared withdrawal changed in transit (destination, amount, expiry, fee payer). |
 | [`sdk/scripts`](sdk/scripts) | `demo.ts` (the one-command testnet run), `verify.ts` (checks the evidence), `cli.ts` (the CLI), `fixtures.ts` (contract test vectors). |
 | [`web/`](web) | Landing page with a live policy panel and a live per-customer ledger, both read from testnet in the browser. Next.js 16, React 19, Tailwind 4, Motion; every illustration is SVG drawn in code. |
+| [`THREAT_MODEL.md`](THREAT_MODEL.md) | What each key and role can do, the attacks the vault stops, and what it does not cover. |
 | [`AGENTS.md`](AGENTS.md) | How to build, test and run everything, for people and coding agents. |
 
 ## Build and test
@@ -170,7 +182,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 Requirements: Rust with the `wasm32v1-none` target, the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30+, Node 22.18+.
 
 ```bash
-cargo test                        # 24 contract tests
+cargo test                        # 25 contract tests
 stellar contract build            # target/wasm32v1-none/release/countersign_vault.wasm
 
 cd sdk && npm install
@@ -195,7 +207,7 @@ CI runs on every push: `cargo fmt --check`, `clippy -D warnings`, contract tests
 
 ## Limits
 
-- Not audited. The mainnet vault holds a few XLM for evidence only; do not send funds to it.
+- Not audited. The mainnet vault holds a few XLM for evidence only; do not send funds to it. See [THREAT_MODEL.md](THREAT_MODEL.md) for what the design does not cover.
 - Withdrawals are not tagged with a customer, so they count against the vault as a whole. Assigning them to a customer is the custodian's own bookkeeping.
 - Balances are rebuilt from public RPC events, which expire after about 7 days. After that the site shows the recorded run and `verify` skips that check; a production custodian would run its own indexer or archive RPC.
 - Contract errors from `__check_auth` reach clients as `Error(Auth, InvalidAction)`; the SDK names the cause from the simulation's diagnostic events, which public RPC returns.
