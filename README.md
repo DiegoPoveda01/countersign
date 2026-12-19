@@ -24,6 +24,8 @@ ok    deposit 1001: tx 2f5737d3 succeeded
 ...
 ok    withdrawal without the ML-DSA-65 signature is refused now  (HostError: Error(Auth, InvalidAction))
 ok    withdrawal signed with the wrong pair of keys is refused now  (HostError: Error(Auth, InvalidAction))
+ok    vault balance  (17 XLM)
+ok    per-customer deposits rebuilt from chain events match the evidence  (1001: 5, 1002: 10, 1003: 3, 2026: 1 XLM, withdrawn 2)
 all checks passed
 ```
 
@@ -40,6 +42,8 @@ Produced by `sdk/scripts/demo.ts`, recorded in [`evidence/testnet.json`](evidenc
 | Withdrawal, Ed25519 only, 2 XLM | rejected, `Error(Auth, InvalidAction)` | refused in simulation |
 | Withdrawal, Ed25519 + ML-DSA-65, 2 XLM | released | [`2b4b205fâ€¦0a32`](https://stellar.expert/explorer/testnet/tx/2b4b205f6e0c4b61ec7523fae2ff078acc51b841781b41e92f621d0a76320a32) |
 
+After the run, customer 2026 received 1 XLM sent with the plain Stellar CLI ([`77986672…9cbc`](https://stellar.expert/explorer/testnet/tx/77986672db956abf3f3d718d31b740b3781386f152da18ec52c6a430f7859cbc)), the same command the website gives visitors.
+
 Cost of the second key: the signed withdrawal is 4,348 bytes (the ML-DSA-65 signature alone is 3,309) and uses about 4.3M CPU instructions, well inside one Soroban transaction.
 
 ## Repository
@@ -48,14 +52,26 @@ Cost of the second key: the signed withdrawal is 4,348 bytes (the ML-DSA-65 sign
 |---|---|
 | [`contracts/vault`](contracts/vault/src/lib.rs) | The Soroban vault: hybrid `__check_auth`, `signers`, self-authorized `rotate`. 5.3 KB of WASM. |
 | [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 9 tests: both keys release; either key alone, a signature from another key, or one over another payload is refused; rotation needs the vault's own auth and retires the old key; muxed deposits land in the vault. |
-| [`sdk/`](sdk/src) | `strongroom-sdk`: `Vault.connect`, `depositAddress`, `withdraw`, `hybridSigner`, key generation. |
+| [`sdk/`](sdk/src) | `strongroom-sdk`: `Vault.connect`, `depositAddress`, `withdraw`, `movements` + `tally` (balances per customer), `hybridSigner`, key generation. |
 | [`sdk/scripts`](sdk/scripts) | `demo.ts` (full testnet run), `verify.ts` (checks the evidence), `fixtures.ts` (contract test vectors). |
-| [`web/`](web) | Landing page: Next.js 16, React 19, Tailwind 4, Motion. Every illustration is SVG drawn in code and driven by scroll. |
+| [`web/`](web) | Landing page with a live per-customer ledger read from testnet: Next.js 16, React 19, Tailwind 4, Motion. Every illustration is SVG drawn in code and driven by scroll. |
+
+## Per-customer balances without a database
+
+The vault is one contract, but its books are per customer. Every deposit to a muxed address emits the asset contract's normal `transfer` event, with the customer in `to_muxed_id`:
+
+```
+transfer  from=GASD…7SHC  to=CDPE…PPD6  asset=native   { amount: 10000000, to_muxed_id: 2026 }
+```
+
+`vault.movements()` reads those events and `tally()` turns them into balances per customer. The website does the same in the browser with one JSON-RPC call (`getEvents`, `xdrFormat: "json"`) and refreshes every 12 seconds, so a deposit made from the "Try it" box shows up on the page within seconds.
+
+Public RPC nodes keep about 7 days of events. After that the site falls back to the recorded run and `verify` reports the check as skipped. A production custodian would run its own indexer or archive RPC.
 
 ## Use the SDK
 
 ```ts
-import { Vault, hybridSigner } from "strongroom-sdk";
+import { Vault, hybridSigner, tally } from "strongroom-sdk";
 
 const vault = Vault.connect({ contractId: "CDPEQVEPâ€¦PPD6" }); // testnet by default
 vault.depositAddress(1003n);                                  // "WDPEQVEPâ€¦O5QE"
@@ -91,7 +107,8 @@ cd ../web && npm install && npm run dev   # http://localhost:3000
 ## Limits
 
 - Testnet only and not audited.
-- Per-customer balances come from the transfer events' `to_muxed_id`; the indexer that sums them is not part of this repo yet.
+- Withdrawals are not tagged with a customer, so they are shown against the vault as a whole. Assigning them to a customer is the custodian's own bookkeeping.
+- Balances are rebuilt from public RPC events, which expire after about 7 days (see above).
 - Both keys are held by one custodian in the demo. In production they would live in separate systems (for example an HSM for Ed25519 and a separate signer for ML-DSA-65), which is the point of requiring both.
 
 ## Credits
