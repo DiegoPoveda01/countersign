@@ -15,7 +15,8 @@ jobs:
           targets: wasm32v1-none
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
-      - run: cargo build --locked --release --target wasm32v1-none -p strongroom-vault
+      - uses: stellar/stellar-cli@v30.1.0
+      - run: stellar contract build --package strongroom-vault
       - run: ls -l target/wasm32v1-none/release/strongroom_vault.wasm
 
   sdk:
@@ -50,6 +51,6 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npx tsc --noEmit
       - run: npx eslint .
-      - run: npm run build
+      - run: npm run build # also generates the route types tsc needs
+      - run: npx tsc --noEmit
