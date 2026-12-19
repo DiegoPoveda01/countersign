@@ -10,7 +10,7 @@
 // uploaded; otherwise the one recorded in the evidence is reused.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { Address, BASE_FEE, Keypair, Operation, TransactionBuilder, nativeToScVal } from "@stellar/stellar-sdk";
+import { Address, BASE_FEE, Keypair, Operation, TransactionBuilder, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import {
   Vault,
   ed25519OnlySigner,
@@ -176,6 +176,15 @@ const evidence = {
   actions,
   refusals,
   balanceAfter: (await vault.balance()).toString(),
+  // Copied into web/lib/evidence.ts: what the site needs to read this vault live.
+  web: {
+    vaultTopic: new Address(vault.contractId).toScVal().toXDR("base64"),
+    stateKeys: {
+      instance: stateKey(xdr.ScVal.scvLedgerKeyContractInstance()),
+      limit: stateKey(xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Limit"), new Address(native).toScVal()])),
+      spent: stateKey(xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Spent"), new Address(native).toScVal()])),
+    },
+  },
 };
 mkdirSync(at("evidence/"), { recursive: true });
 writeFileSync(at("evidence/testnet.json"), JSON.stringify(evidence, null, 2) + "\n");
@@ -240,4 +249,14 @@ function fail(message: string): never {
 
 function firstLine(s: string) {
   return s.split("\n").find((l) => l.trim()) ?? s;
+}
+
+/** getLedgerEntries key (base64 XDR) for one persistent entry of the vault. */
+function stateKey(key: xdr.ScVal): string {
+  const data = new xdr.LedgerKeyContractData({
+    contract: new Address(vault.contractId).toScAddress(),
+    key,
+    durability: xdr.ContractDataDurability.persistent,
+  });
+  return xdr.LedgerKey.contractData(data).toXDR("base64");
 }
