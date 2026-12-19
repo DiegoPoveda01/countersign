@@ -217,6 +217,37 @@ fn asset_without_a_limit_cannot_leave() {
 }
 
 #[test]
+fn each_asset_has_its_own_daily_limit() {
+    let f = setup();
+    let usdc = Address::generate(&f.env);
+    let config = client(&f).config();
+    let limits = map![&f.env, (f.asset.clone(), LIMIT), (usdc.clone(), 5_000i128)];
+    let allowed = vec![&f.env, f.treasury.clone()];
+    let vault = f.env.register(Vault, (pk(&f.env), config, limits, allowed));
+    let f = Fixture { vault, ..f };
+    let usdc_out = |amount: i128| {
+        let args = vec![
+            &f.env,
+            f.vault.into_val(&f.env),
+            f.treasury.into_val(&f.env),
+            amount.into_val(&f.env),
+        ];
+        auth(&f, f.sig.clone(), call(&f, &usdc, "transfer", args))
+    };
+
+    assert_eq!(withdraw(&f, &f.treasury, LIMIT), Ok(()));
+    assert_eq!(
+        withdraw(&f, &f.treasury, 1),
+        Err(VaultError::OverDailyLimit)
+    );
+    // XLM is used up for today; USDC still has its own 5,000.
+    assert_eq!(usdc_out(4_000), Ok(()));
+    assert_eq!(usdc_out(1_001), Err(VaultError::OverDailyLimit));
+    assert_eq!(client(&f).policy(&usdc).spent_today, 4_000);
+    assert_eq!(client(&f).policy(&f.asset).spent_today, LIMIT);
+}
+
+#[test]
 fn approve_and_other_calls_are_not_permitted() {
     let f = setup();
     let args = vec![
