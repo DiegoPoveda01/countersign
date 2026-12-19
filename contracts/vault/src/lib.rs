@@ -204,7 +204,15 @@ impl Vault {
         env.storage().instance().set(&DataKey::Config, &config);
         for (asset, amount) in limits.iter() {
             assert!(amount >= 0, "negative limit");
-            put(&env, &DataKey::Limit(asset), &Limit { amount, pending: 0, eta: 0 });
+            put(
+                &env,
+                &DataKey::Limit(asset),
+                &Limit {
+                    amount,
+                    pending: 0,
+                    eta: 0,
+                },
+            );
         }
         for destination in allowed.iter() {
             put(&env, &DataKey::Allowed(destination), &0u64);
@@ -226,7 +234,10 @@ impl Vault {
     }
 
     pub fn frozen(env: Env) -> bool {
-        env.storage().instance().get(&DataKey::Frozen).unwrap_or(false)
+        env.storage()
+            .instance()
+            .get(&DataKey::Frozen)
+            .unwrap_or(false)
     }
 
     /// Daily limit, today's spending and any pending raise for an asset.
@@ -243,7 +254,9 @@ impl Vault {
 
     /// When a destination may receive funds; `None` if it is not on the list.
     pub fn allowed_from(env: Env, destination: Address) -> Option<u64> {
-        env.storage().persistent().get(&DataKey::Allowed(destination))
+        env.storage()
+            .persistent()
+            .get(&DataKey::Allowed(destination))
     }
 
     pub fn recovery(env: Env) -> Option<Recovery> {
@@ -261,10 +274,24 @@ impl Vault {
         let now = env.ledger().timestamp();
         let current = current_limit(&env, &asset).map_or(0, |l| l.amount);
         let (limit, eta) = if amount <= current {
-            (Limit { amount, pending: 0, eta: 0 }, now)
+            (
+                Limit {
+                    amount,
+                    pending: 0,
+                    eta: 0,
+                },
+                now,
+            )
         } else {
             let eta = now + config(&env).delay;
-            (Limit { amount: current, pending: amount, eta }, eta)
+            (
+                Limit {
+                    amount: current,
+                    pending: amount,
+                    eta,
+                },
+                eta,
+            )
         };
         put(&env, &DataKey::Limit(asset.clone()), &limit);
         LimitSet { asset, amount, eta }.publish(&env);
@@ -332,7 +359,11 @@ impl Vault {
         config(&env).guardian.require_auth();
         if let Some(l) = current_limit(&env, &target) {
             if l.eta != 0 {
-                let kept = Limit { amount: l.amount, pending: 0, eta: 0 };
+                let kept = Limit {
+                    amount: l.amount,
+                    pending: 0,
+                    eta: 0,
+                };
                 put(&env, &DataKey::Limit(target.clone()), &kept);
             }
         }
@@ -460,7 +491,11 @@ fn spend(env: &Env, asset: &Address, amount: i128) -> Result<(), VaultError> {
         return Err(VaultError::OverDailyLimit);
     }
     let day = env.ledger().timestamp() / DAY;
-    put(env, &DataKey::Spent(asset.clone()), &Spent { day, amount: total });
+    put(
+        env,
+        &DataKey::Spent(asset.clone()),
+        &Spent { day, amount: total },
+    );
     Ok(())
 }
 
@@ -475,9 +510,16 @@ fn spent_today(env: &Env, asset: &Address) -> i128 {
 
 /// The stored limit, with a raise whose delay has passed already applied.
 fn current_limit(env: &Env, asset: &Address) -> Option<Limit> {
-    let l: Limit = env.storage().persistent().get(&DataKey::Limit(asset.clone()))?;
+    let l: Limit = env
+        .storage()
+        .persistent()
+        .get(&DataKey::Limit(asset.clone()))?;
     if l.eta != 0 && env.ledger().timestamp() >= l.eta {
-        return Some(Limit { amount: l.pending, pending: 0, eta: 0 });
+        return Some(Limit {
+            amount: l.pending,
+            pending: 0,
+            eta: 0,
+        });
     }
     Some(l)
 }
