@@ -1,0 +1,43 @@
+{
+  "network": "testnet",
+  "generatedAt": "2026-12-19T04:26:06.473Z",
+  "vault": "CDPEQVEPBT34CU2MHQWZ4JL2ZCALAL4BAUFNTST4GJSGXNXB27RWPPD6",
+  "signers": {
+    "ed25519": "c64c5eb9db90af1f899e62be8f69b0579ca8e2c4293ca9d7d9328406aa11dd9a",
+    "mlDsa65Sha256": "5d2143fa1665b09d3d2e7f1b3eaf8de9ca550cc9a77a8636673a0bedba91c14e"
+  },
+  "deposits": [
+    {
+      "customerId": "1001",
+      "address": "WDPEQVEPBT34CU2MHQWZ4JL2ZCALAL4BAUFNTST4GJSGXNXB27RWOAAAAAAAAAAD5H4SE",
+      "amount": "50000000",
+      "hash": "2f5737d3f299d9be9af80fed9724d28bd252dad60b92d09a43c2158b9bd7e4c1"
+    },
+    {
+      "customerId": "1002",
+      "address": "WDPEQVEPBT34CU2MHQWZ4JL2ZCALAL4BAUFNTST4GJSGXNXB27RWOAAAAAAAAAAD5KNBE",
+      "amount": "100000000",
+      "hash": "950f1e004211cfb2bd3c8b9bd27155209659985ac663af682ce2d0be1d06864b"
+    },
+    {
+      "customerId": "1003",
+      "address": "WDPEQVEPBT34CU2MHQWZ4JL2ZCALAL4BAUFNTST4GJSGXNXB27RWOAAAAAAAAAAD5O5QE",
+      "amount": "30000000",
+      "hash": "1afbc4111505a71b578e25887cc9e07ddf7bc48af8dec090cd3b13dc0db03c12"
+    }
+  ],
+  "attack": {
+    "signer": "ed25519-only",
+    "rejected": true,
+    "reason": "HostError: Error(Auth, InvalidAction)"
+  },
+  "withdrawal": {
+    "to": "GASDLWQE3ZXCUNFQP2EFSBTKTP276UUNKZVTXCTVQD2UYBTDXCDA7SHC",
+    "amount": "20000000",
+    "ok": true,
+    "hash": "2b4b205f6e0c4b61ec7523fae2ff078acc51b841781b41e92f621d0a76320a32",
+    "envelopeBytes": 4348,
+    "cpuInstructions": 4322788
+  },
+  "balanceAfter": "160000000"
+}

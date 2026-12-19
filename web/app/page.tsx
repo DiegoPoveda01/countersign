@@ -97,13 +97,13 @@ export default function Home() {
             <div className="overflow-hidden rounded-xl border border-line-2 bg-panel">
               <p className="border-b border-line-2 px-5 py-3.5 font-mono text-[13px] text-soft">withdraw.ts</p>
               <pre className="overflow-x-auto px-5 py-5 font-mono text-[13px] leading-[1.75] text-soft">
-                <span className="text-faint">import</span> {"{ Vault }"} <span className="text-faint">from</span>{" "}
+                <span className="text-faint">import</span> {"{ Vault, hybridSigner }"} <span className="text-faint">from</span>{" "}
                 <span className="text-amber">&quot;strongroom-sdk&quot;</span>;{"\n\n"}
-                <span className="text-faint">const</span> vault = Vault.connect(VAULT_ID, {"{ network: "}
-                <span className="text-amber">&quot;testnet&quot;</span>
-                {" });\n"}
-                <span className="text-faint">await</span> vault.withdraw({"{ to, amount: "}
-                <span className="text-amber">&quot;2&quot;</span>,{"\n  signers: [ed25519Key, mlDsa65Key] });"}
+                <span className="text-faint">const</span> vault = Vault.connect({"{ contractId: VAULT_ID });\n\n"}
+                <span className="text-faint">{"// customer 1003 deposits here"}</span>
+                {"\nvault.depositAddress("}<span className="text-amber">1003n</span>{");\n\n"}
+                <span className="text-faint">await</span> vault.withdraw({"{\n  to, amount: "}
+                <span className="text-amber">20_000_000n</span>,{"\n  signer: hybridSigner(keys),\n  feePayer,\n});"}
               </pre>
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line-2 px-5 py-3.5 font-mono text-xs">
                 <div className="flex flex-wrap gap-2">

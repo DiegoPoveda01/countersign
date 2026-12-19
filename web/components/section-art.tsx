@@ -18,7 +18,7 @@ function useSeen<T extends Element>() {
 
 /* ---------- How it works: one small machine per step ---------- */
 
-const MUXED = "MDQ7…QAAB";
+const MUXED = "WDPE…O5QE"; // real deposit address of customer 1003, evidence/testnet.json
 
 /** Step 1: the customer id slides into the vault address and a new address prints out. */
 export function AddressArt() {
@@ -26,7 +26,7 @@ export function AddressArt() {
   return (
     <svg ref={ref} viewBox="0 0 260 120" className="h-auto w-full" aria-hidden="true">
       <rect x="8" y="22" width="112" height="34" rx="6" fill="none" stroke={STEEL} />
-      <text x="20" y="44" fill="#C9CBC6" fontSize="12" fontFamily="var(--font-geist-mono)">GDQ7…VAULT</text>
+      <text x="20" y="44" fill="#C9CBC6" fontSize="12" fontFamily="var(--font-geist-mono)">CDPE…PPD6</text>
       <motion.g
         initial={{ x: 0, opacity: 0 }}
         animate={on ? { x: [0, 0, 92], opacity: [0, 1, 1] } : {}}
@@ -253,7 +253,7 @@ const REPLAY: Line[] = [
   { t: "  rejected      Error(Auth, InvalidAction), nothing moved", c: "text-red" },
   { t: "withdraw 2 XLM, signed with ed25519 + ml-dsa-65", c: "text-soft" },
   { t: "  __check_auth  ed25519 ok, ml_dsa_65 ok (3,309 B)", c: "text-faint" },
-  { t: "  released      2 XLM, tx da322e91…4bae", c: "text-green" },
+  { t: "  released      2 XLM, tx 2b4b205f…0a32", c: "text-green" },
 ];
 
 export function Replay() {
@@ -270,7 +270,7 @@ export function Replay() {
         <span className="text-soft">testnet run, replayed</span>
         <span className="flex items-center gap-2 text-faint">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber" />
-          vault CD6O…25GU
+          vault CDPE…PPD6
         </span>
       </div>
       <pre className="min-h-[188px] overflow-x-auto px-5 py-4 font-mono text-[12.5px] leading-[1.9]">

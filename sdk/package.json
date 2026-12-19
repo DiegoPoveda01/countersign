@@ -1,0 +1,25 @@
+{
+  "name": "strongroom-sdk",
+  "version": "0.1.0",
+  "description": "Client for Strongroom vaults: muxed deposit addresses and hybrid Ed25519 + ML-DSA-65 withdrawals on Stellar",
+  "type": "module",
+  "license": "MIT",
+  "main": "src/index.ts",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "fixtures": "node scripts/fixtures.ts",
+    "keys": "node scripts/keys.ts",
+    "demo": "node scripts/demo.ts",
+    "verify": "node scripts/verify.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.8.0",
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.0"
+  }
+}
