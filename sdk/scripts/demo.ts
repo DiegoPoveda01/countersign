@@ -72,7 +72,7 @@ for (const [role, kp] of Object.entries(accounts)) {
 // ---- Deploy -------------------------------------------------------------------
 
 step("deploy vault: 5 XLM a day, only to the treasury, 24 h delay on loosening");
-const wasmFile = at("target/wasm32v1-none/release/strongroom_vault.wasm");
+const wasmFile = at("target/wasm32v1-none/release/countersign_vault.wasm");
 const previous = existsSync(at("evidence/testnet.json"))
   ? JSON.parse(readFileSync(at("evidence/testnet.json"), "utf8"))
   : undefined;

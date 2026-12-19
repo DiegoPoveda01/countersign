@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// strongroom: command line for a Strongroom vault on testnet.
+// countersign: command line for a Countersign vault on testnet.
 //
 // Withdrawals are signed in separate steps so the two keys never need to be
 // on the same machine:
 //
-//   strongroom prepare <vault> --to G... --amount 2 --payer G...   > req.json
-//   strongroom sign req.json --ed ed.key.json        (machine A, Ed25519 only)
-//   strongroom sign req.json --pq pq.key.json        (machine B, ML-DSA-65 only)
-//   STRONGROOM_PAYER_SECRET=S... strongroom submit req.json
+//   countersign prepare <vault> --to G... --amount 2 --payer G...   > req.json
+//   countersign sign req.json --ed ed.key.json        (machine A, Ed25519 only)
+//   countersign sign req.json --pq pq.key.json        (machine B, ML-DSA-65 only)
+//   COUNTERSIGN_PAYER_SECRET=S... countersign submit req.json
 //
 // The request file holds only public data: the call, the authorization entries
 // and the 32-byte payloads both keys sign. Each signature is checked against
@@ -33,13 +33,13 @@ import {
 } from "../src/index.ts";
 
 const USAGE = `usage:
-  strongroom address  <vault> <customer-id>
-  strongroom balances <vault> [--from-ledger N]
-  strongroom policy   <vault> [--asset C...]
-  strongroom keys     --ed-out ed.key.json --pq-out pq.key.json
-  strongroom prepare  <vault> --to G... --amount XLM --payer G... [--out req.json]
-  strongroom sign     <req.json> --ed <key.json> | --pq <key.json>
-  strongroom submit   <req.json>        (fee payer secret in STRONGROOM_PAYER_SECRET)`;
+  countersign address  <vault> <customer-id>
+  countersign balances <vault> [--from-ledger N]
+  countersign policy   <vault> [--asset C...]
+  countersign keys     --ed-out ed.key.json --pq-out pq.key.json
+  countersign prepare  <vault> --to G... --amount XLM --payer G... [--out req.json]
+  countersign sign     <req.json> --ed <key.json> | --pq <key.json>
+  countersign submit   <req.json>        (fee payer secret in COUNTERSIGN_PAYER_SECRET)`;
 
 /** Request file: a prepared call plus whatever signatures have been added. */
 type Request = PreparedCall & { ed?: string[]; pq?: string[] };
@@ -167,7 +167,7 @@ switch (command) {
   case "submit": {
     const req = readJSON<Request>(need(target, "<req.json>"));
     if (!req.ed || !req.pq) fail(`missing the ${req.ed ? "ML-DSA-65" : "Ed25519"} signature: run sign first`);
-    const payer = Keypair.fromSecret(need(process.env.STRONGROOM_PAYER_SECRET, "STRONGROOM_PAYER_SECRET"));
+    const payer = Keypair.fromSecret(need(process.env.COUNTERSIGN_PAYER_SECRET, "COUNTERSIGN_PAYER_SECRET"));
     const vault = Vault.connect({ contractId: req.vault, networkPassphrase: req.network });
     const sigs = req.payloads.map((_, i) => ({ ed: fromHex(req.ed![i]), pq: fromHex(req.pq![i]) }));
     const r = await vault.submitPrepared(req, sigs, payer);

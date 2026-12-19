@@ -1,5 +1,5 @@
 #![no_std]
-//! Strongroom vault.
+//! Countersign vault.
 //!
 //! A Soroban custom account for a custodian's omnibus wallet.
 //!

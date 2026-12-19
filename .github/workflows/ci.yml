@@ -19,8 +19,8 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - uses: stellar/stellar-cli@v30.1.0
-      - run: stellar contract build --package strongroom-vault
-      - run: ls -l target/wasm32v1-none/release/strongroom_vault.wasm
+      - run: stellar contract build --package countersign-vault
+      - run: ls -l target/wasm32v1-none/release/countersign_vault.wasm
 
   sdk:
     runs-on: ubuntu-latest
