@@ -24,3 +24,8 @@ export const SIZES = [
   { label: "ML‑DSA‑65 signature", bytes: 3309 },
   { label: "Signed transaction", bytes: 4348 },
 ];
+
+// First ledger of the run above; the live panel reads events from here on.
+export const START_LEDGER = 6326130;
+export const RPC_URL = "https://soroban-testnet.stellar.org";
+export const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";

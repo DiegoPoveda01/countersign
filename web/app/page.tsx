@@ -1,5 +1,6 @@
 import { BuiltOn } from "@/components/built-on";
 import { LedgerField } from "@/components/ledger-field";
+import { LiveLedger } from "@/components/live-ledger";
 import { Eyebrow, PageProgress, Reveal, Words } from "@/components/reveal";
 import { AddressArt, DepositArt, LockingDoor, ReleaseArt, Replay, RowIn, Seal, SizeBars } from "@/components/section-art";
 import { SmoothScroll } from "@/components/smooth-scroll";
@@ -175,6 +176,18 @@ export default function Home() {
                 {VAULT_ID}
               </a>
             </p>
+            <div className="mt-20 grid gap-10 lg:grid-cols-[1fr_1.6fr]">
+              <div>
+                <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-text">One contract, a ledger per customer.</h3>
+                <p className="mt-4 max-w-[420px] text-[15px] leading-relaxed text-muted">
+                  Every deposit event names the customer it belongs to. This table is rebuilt in your browser from the
+                  asset contract&apos;s events on a public testnet node, with no backend and no database.
+                </p>
+              </div>
+              <Reveal delay={0.1}>
+                <LiveLedger />
+              </Reveal>
+            </div>
           </div>
         </section>
 
