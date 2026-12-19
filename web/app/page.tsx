@@ -1,11 +1,12 @@
 import { BuiltOn } from "@/components/built-on";
 import { LedgerField } from "@/components/ledger-field";
 import { LiveLedger } from "@/components/live-ledger";
+import { LivePolicy } from "@/components/live-policy";
 import { Eyebrow, PageProgress, Reveal, Words } from "@/components/reveal";
 import { AddressArt, DepositArt, LockingDoor, ReleaseArt, Replay, RowIn, Seal, SizeBars } from "@/components/section-art";
 import { SmoothScroll } from "@/components/smooth-scroll";
 import { VaultStory } from "@/components/vault-story";
-import { DEPOSITS, HYBRID_WITHDRAWAL, SIZES, VAULT_ID, contractUrl, short, txUrl } from "@/lib/evidence";
+import { ACTIONS, DEPOSITS, HYBRID_WITHDRAWAL, REFUSALS, SIZES, VAULT_ID, contractUrl, short, txUrl } from "@/lib/evidence";
 
 const wrap = "mx-auto w-full max-w-[1180px] px-6 md:px-8";
 const h2 = "text-[clamp(32px,3.8vw,48px)] leading-[1.04] font-semibold tracking-[-0.035em]";
@@ -25,6 +26,7 @@ export default function Home() {
           </a>
           <nav className="hidden gap-7 text-sm text-muted md:flex">
             <a href="#how">How it works</a>
+            <a href="#policy">Policy</a>
             <a href="#integrate">Integrate</a>
             <a href="#evidence">Evidence</a>
           </nav>
@@ -50,7 +52,7 @@ export default function Home() {
               {[
                 ["The customer gets an address", "CAP‑84 folds a customer id into the vault’s address. No account to open, no reserve to fund.", "vault + id 1003 = W…", "text-faint"],
                 ["The deposit is credited", "The transfer event names the customer, so the indexer knows whose balance to raise.", "transfer, to_muxed_id=1001", "text-amber"],
-                ["Withdrawals need both keys", "The vault’s __check_auth verifies Ed25519 and ML‑DSA‑65 over the same payload.", "ed25519 ok, ml_dsa_65 ok, released", "text-green"],
+                ["Withdrawals need both keys", "The vault’s __check_auth verifies Ed25519 and ML‑DSA‑65 over the same payload, then checks the policy.", "ed25519 ok, ml_dsa_65 ok, policy ok", "text-green"],
               ].map(([t, b, code, color], i) => (
                 <li key={t} className={`py-8 md:px-7 ${i === 0 ? "md:pl-0" : "border-line-2 md:border-l"} ${i === 2 ? "md:pr-0" : ""}`}>
                   <Reveal delay={i * 0.12}>
@@ -92,6 +94,16 @@ export default function Home() {
                   npm install strongroom-sdk
                 </p>
                 <p className="mt-3 font-mono text-xs text-faint">Package not on npm yet. It ships with the repo.</p>
+                <p className="mt-9 max-w-[440px] text-[15px] leading-relaxed text-muted">
+                  The two keys can live on different machines. The CLI writes the request to a file and each custodian
+                  signs it with one key.
+                </p>
+                <pre className="mt-4 overflow-x-auto rounded-lg border border-line-2 bg-ink/70 px-3.5 py-3 font-mono text-[12.5px] leading-[1.8] text-soft">
+                  {"strongroom prepare <vault> --to G… --amount 2\n"}
+                  <span className="text-faint">{"# custodian A          # custodian B\n"}</span>
+                  {"strongroom sign --ed   strongroom sign --pq\n"}
+                  {"strongroom submit req.json"}
+                </pre>
               </Reveal>
             </div>
             <Reveal delay={0.1} className="flex flex-col gap-5">
@@ -111,10 +123,42 @@ export default function Home() {
                   <span className="rounded-md border border-[#5A2422] px-2 py-0.5 text-red">ed25519 only: rejected</span>
                   <span className="rounded-md border border-[#1F3A2C] px-2 py-0.5 text-green">both keys: released</span>
                 </div>
-                <span className="text-faint">4,348 B</span>
+                <span className="text-faint">4,688 B</span>
               </div>
             </div>
             <Replay />
+            </Reveal>
+          </div>
+        </section>
+
+        <section id="policy" className="border-b border-line">
+          <div className={`${wrap} grid gap-12 py-28 lg:grid-cols-[1fr_1.3fr]`}>
+            <div>
+              <Eyebrow n="03">Policy</Eyebrow>
+              <Words text="Both keys are not enough on their own." className={h2} />
+              <Reveal delay={0.15}>
+                <p className={lead}>
+                  A stolen pair of keys still meets the contract&apos;s rules. Money only goes to approved destinations,
+                  within a daily limit, while the vault is open.
+                </p>
+                <ul className="mt-8 flex max-w-[480px] flex-col gap-4 text-[15px] leading-relaxed text-muted">
+                  <li>
+                    <span className="text-text">Loosening waits, tightening doesn&apos;t.</span> A new destination or a
+                    higher limit applies after 24 hours. Removing one or cutting the limit is immediate.
+                  </li>
+                  <li>
+                    <span className="text-text">A guardian can stop, never spend.</span> It freezes the vault and vetoes
+                    pending changes during those 24 hours.
+                  </li>
+                  <li>
+                    <span className="text-text">Lost keys are recoverable.</span> A recovery address proposes new keys;
+                    they install after the delay unless the current keys cancel.
+                  </li>
+                </ul>
+              </Reveal>
+            </div>
+            <Reveal delay={0.1}>
+              <LivePolicy />
             </Reveal>
           </div>
         </section>
@@ -123,7 +167,7 @@ export default function Home() {
           <div className={`${wrap} py-28`}>
             <div className="flex flex-wrap items-end justify-between gap-8">
               <div>
-                <Eyebrow n="03">Evidence</Eyebrow>
+                <Eyebrow n="04">Evidence</Eyebrow>
                 <Words text="Don’t trust the page. Check the ledger." className={h2} />
                 <Reveal delay={0.15}>
                   <p className={lead}>Each hash below opens on stellar.expert.</p>
@@ -167,6 +211,24 @@ export default function Home() {
                       <TxLink hash={HYBRID_WITHDRAWAL.hash} />
                     </Td>
                   </RowIn>
+                  {REFUSALS.map((r, i) => (
+                    <RowIn key={r.what} i={4 + i}>
+                      <Td>{r.what}</Td>
+                      <Td>{r.amount ? `${r.amount} XLM` : ""}</Td>
+                      <Td className="text-red">rejected, {r.error}</Td>
+                      <Td className="text-faint">failed in simulation</Td>
+                    </RowIn>
+                  ))}
+                  {ACTIONS.map((a, i) => (
+                    <RowIn key={a.hash} i={9 + i}>
+                      <Td>{a.what}</Td>
+                      <Td>{null}</Td>
+                      <Td className={a.tone === "green" ? "text-green" : "text-amber"}>{a.result}</Td>
+                      <Td>
+                        <TxLink hash={a.hash} />
+                      </Td>
+                    </RowIn>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -194,7 +256,7 @@ export default function Home() {
         <section>
           <div className={`${wrap} grid items-center gap-12 py-32 lg:grid-cols-[1.2fr_1fr]`}>
             <div>
-              <Eyebrow n="04">Next</Eyebrow>
+              <Eyebrow n="05">Next</Eyebrow>
               <Words
                 text="Move the omnibus wallet before the quantum computer arrives."
                 className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}
