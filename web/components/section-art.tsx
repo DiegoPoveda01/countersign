@@ -4,11 +4,11 @@ import { animate, motion, useInView, useScroll, useTransform } from "motion/reac
 import { useEffect, useRef, useState } from "react";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
-const AMBER = "#FFB000";
+const ACCENT = "#4D8EFF";
 const GREEN = "#3DD68C";
-const STEEL = "#3A3C37";
-const LINE = "#242624";
-const FAINT = "#7A7D78";
+const STEEL = "#383A3E";
+const LINE = "#232529";
+const FAINT = "#767A82";
 
 function useSeen<T extends Element>() {
   const ref = useRef<T>(null);
@@ -26,14 +26,14 @@ export function AddressArt() {
   return (
     <svg ref={ref} viewBox="0 0 260 120" className="h-auto w-full" aria-hidden="true">
       <rect x="8" y="22" width="112" height="34" rx="6" fill="none" stroke={STEEL} />
-      <text x="20" y="44" fill="#C9CBC6" fontSize="12" fontFamily="var(--font-geist-mono)">CAIN…2QQ7</text>
+      <text x="20" y="44" fill="#c6cad3" fontSize="12" fontFamily="var(--font-geist-mono)">CAIN…2QQ7</text>
       <motion.g
         initial={{ x: 0, opacity: 0 }}
         animate={on ? { x: [0, 0, 92], opacity: [0, 1, 1] } : {}}
         transition={{ duration: 1.6, times: [0, 0.3, 1], ease: EASE }}
       >
-        <rect x="30" y="72" width="66" height="26" rx="13" fill="none" stroke={AMBER} />
-        <text x="42" y="89" fill={AMBER} fontSize="12" fontFamily="var(--font-geist-mono)">id 1003</text>
+        <rect x="30" y="72" width="66" height="26" rx="13" fill="none" stroke={ACCENT} />
+        <text x="42" y="89" fill={ACCENT} fontSize="12" fontFamily="var(--font-geist-mono)">id 1003</text>
       </motion.g>
       <motion.path
         d="M126 39 H150 M144 33 L150 39 L144 45"
@@ -91,10 +91,10 @@ export function DepositArt() {
               rx="4"
               fill="none"
               initial={{ stroke: STEEL }}
-              animate={on && hit ? { stroke: AMBER } : {}}
+              animate={on && hit ? { stroke: ACCENT } : {}}
               transition={{ delay: 1.05, duration: 0.3 }}
             />
-            <circle cx={22 + i * 60} cy="66" r="2" fill={hit ? AMBER : STEEL} opacity={hit ? 0.9 : 1} />
+            <circle cx={22 + i * 60} cy="66" r="2" fill={hit ? ACCENT : STEEL} opacity={hit ? 0.9 : 1} />
             <text x={20 + i * 60} y="98" fill={FAINT} fontSize="10" fontFamily="var(--font-geist-mono)">
               {id}
             </text>
@@ -106,15 +106,15 @@ export function DepositArt() {
         animate={on ? { y: [-40, 0, 0], opacity: [0, 1, 0] } : {}}
         transition={{ duration: 1.3, times: [0, 0.75, 1], ease: "easeIn" }}
       >
-        <circle cx="100" cy="40" r="11" fill="none" stroke={AMBER} strokeWidth="1.5" />
-        <text x="100" y="44" textAnchor="middle" fill={AMBER} fontSize="11" fontFamily="var(--font-geist-mono)">
+        <circle cx="100" cy="40" r="11" fill="none" stroke={ACCENT} strokeWidth="1.5" />
+        <text x="100" y="44" textAnchor="middle" fill={ACCENT} fontSize="11" fontFamily="var(--font-geist-mono)">
           5
         </text>
       </motion.g>
       <motion.text
         x="112"
         y="84"
-        fill={AMBER}
+        fill={ACCENT}
         fontSize="11"
         fontFamily="var(--font-geist-mono)"
         initial={{ opacity: 0, y: 6 }}
@@ -158,9 +158,9 @@ function MiniDial({ cx, on, delay, label }: { cx: number; on: boolean; delay: nu
         animate={on ? { rotate: 230 } : {}}
         transition={{ delay, duration: 1, ease: EASE }}
       >
-        <line x1={cx} y1="52" x2={cx} y2="32" stroke="#C9CBC6" strokeWidth="2" strokeLinecap="round" />
+        <line x1={cx} y1="52" x2={cx} y2="32" stroke="#c6cad3" strokeWidth="2" strokeLinecap="round" />
       </motion.g>
-      <circle cx={cx} cy="52" r="3" fill="#C9CBC6" />
+      <circle cx={cx} cy="52" r="3" fill="#c6cad3" />
       <text x={cx} y="98" textAnchor="middle" fill={FAINT} fontSize="10" fontFamily="var(--font-geist-mono)">
         {label}
       </text>
@@ -217,7 +217,7 @@ function CountUp({ to, on, delay }: { to: number; on: boolean; delay: number }) 
 export function SizeBars({ sizes }: { sizes: { label: string; bytes: number }[] }) {
   const [ref, on] = useSeen<HTMLDListElement>();
   const max = Math.max(...sizes.map((s) => s.bytes));
-  const colors = [AMBER, "#2F6B4E", GREEN, "#4A4C46"];
+  const colors = [ACCENT, "#2F6B4E", GREEN, "#46494F"];
   return (
     <dl ref={ref} className="font-mono text-[13px] text-soft">
       {sizes.map((s, i) => (
@@ -269,7 +269,7 @@ export function Replay() {
       <div className="flex items-center justify-between border-b border-line-2 px-5 py-3 font-mono text-[12px]">
         <span className="text-soft">testnet run, replayed</span>
         <span className="flex items-center gap-2 text-faint">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber" />
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
           vault CAIN…2QQ7
         </span>
       </div>
@@ -316,10 +316,10 @@ export function Seal() {
         </text>
       </motion.svg>
       <svg viewBox="0 0 200 200" className="absolute inset-0" aria-hidden="true">
-        <circle cx="100" cy="100" r="34" fill="none" stroke={AMBER} strokeWidth="2" />
-        <circle cx="88" cy="96" r="8" fill="none" stroke={AMBER} strokeWidth="1.6" />
-        <circle cx="112" cy="96" r="8" fill={AMBER} />
-        <path d="M90 116h20" stroke={AMBER} strokeWidth="2" strokeLinecap="round" />
+        <circle cx="100" cy="100" r="34" fill="none" stroke={ACCENT} strokeWidth="2" />
+        <circle cx="88" cy="96" r="8" fill="none" stroke={ACCENT} strokeWidth="1.6" />
+        <circle cx="112" cy="96" r="8" fill={ACCENT} />
+        <path d="M90 116h20" stroke={ACCENT} strokeWidth="2" strokeLinecap="round" />
       </svg>
     </div>
   );
@@ -368,11 +368,11 @@ export function LockingDoor() {
           </g>
         ))}
         <motion.g style={{ rotate: wheel }}>
-          <circle r="44" fill="none" stroke="#C9CBC6" strokeWidth="2" />
+          <circle r="44" fill="none" stroke="#c6cad3" strokeWidth="2" />
           {[0, 60, 120].map((a) => (
-            <line key={a} x1="-44" x2="44" stroke="#C9CBC6" strokeWidth="2" transform={`rotate(${a})`} />
+            <line key={a} x1="-44" x2="44" stroke="#c6cad3" strokeWidth="2" transform={`rotate(${a})`} />
           ))}
-          <circle r="7" fill="#C9CBC6" />
+          <circle r="7" fill="#c6cad3" />
         </motion.g>
         <motion.circle r={R} fill="none" stroke={GREEN} strokeWidth="2" style={{ opacity: lit }} />
         <motion.text

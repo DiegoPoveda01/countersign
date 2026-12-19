@@ -22,7 +22,7 @@ export default function Home() {
         <div className={`${wrap} flex items-center justify-between gap-4 py-4`}>
           <a href="#" className="flex items-center gap-2.5">
             <Logo />
-            <span className="text-[17px] font-semibold tracking-[-0.02em]">Strongroom</span>
+            <span className="text-[17px] font-semibold tracking-[-0.02em]">Countersign</span>
           </a>
           <nav className="hidden gap-7 text-sm text-muted md:flex">
             <a href="#how">How it works</a>
@@ -44,14 +44,14 @@ export default function Home() {
             <Words text="How a coin gets in, and how it gets out." className={h2} />
             <Reveal delay={0.15}>
               <p className={lead}>
-                Exchanges keep customer funds in one omnibus wallet. Strongroom makes that wallet quantum‑safe without
+                Exchanges keep customer funds in one omnibus wallet. Countersign makes that wallet quantum‑safe without
                 changing how deposits arrive.
               </p>
             </Reveal>
             <ol className="mt-14 grid border-t border-line-2 md:grid-cols-3">
               {[
                 ["The customer gets an address", "CAP‑84 folds a customer id into the vault’s address. No account to open, no reserve to fund.", "vault + id 1003 = W…", "text-faint"],
-                ["The deposit is credited", "The transfer event names the customer, so the indexer knows whose balance to raise.", "transfer, to_muxed_id=1001", "text-amber"],
+                ["The deposit is credited", "The transfer event names the customer, so the indexer knows whose balance to raise.", "transfer, to_muxed_id=1001", "text-accent"],
                 ["Withdrawals need both keys", "The vault’s __check_auth verifies Ed25519 and ML‑DSA‑65 over the same payload, then checks the policy.", "ed25519 ok, ml_dsa_65 ok, policy ok", "text-green"],
               ].map(([t, b, code, color], i) => (
                 <li key={t} className={`py-8 md:px-7 ${i === 0 ? "md:pl-0" : "border-line-2 md:border-l"} ${i === 2 ? "md:pr-0" : ""}`}>
@@ -91,7 +91,7 @@ export default function Home() {
               <Reveal delay={0.15}>
                 <p className={lead}>The SDK builds the authorization, signs it with both keys and submits the transaction.</p>
                 <p className="mt-7 inline-flex rounded-lg border border-line-2 bg-ink/70 px-3.5 py-2.5 font-mono text-[13px] text-soft">
-                  npm install strongroom-sdk
+                  npm install countersign-sdk
                 </p>
                 <p className="mt-3 font-mono text-xs text-faint">Package not on npm yet. It ships with the repo.</p>
                 <p className="mt-9 max-w-[440px] text-[15px] leading-relaxed text-muted">
@@ -99,10 +99,10 @@ export default function Home() {
                   signs it with one key.
                 </p>
                 <pre className="mt-4 overflow-x-auto rounded-lg border border-line-2 bg-ink/70 px-3.5 py-3 font-mono text-[12.5px] leading-[1.8] text-soft">
-                  {"strongroom prepare <vault> --to G… --amount 2\n"}
+                  {"countersign prepare <vault> --to G… --amount 2\n"}
                   <span className="text-faint">{"# custodian A          # custodian B\n"}</span>
-                  {"strongroom sign --ed   strongroom sign --pq\n"}
-                  {"strongroom submit req.json"}
+                  {"countersign sign --ed   countersign sign --pq\n"}
+                  {"countersign submit req.json"}
                 </pre>
               </Reveal>
             </div>
@@ -111,12 +111,12 @@ export default function Home() {
               <p className="border-b border-line-2 px-5 py-3.5 font-mono text-[13px] text-soft">withdraw.ts</p>
               <pre className="overflow-x-auto px-5 py-5 font-mono text-[13px] leading-[1.75] text-soft">
                 <span className="text-faint">import</span> {"{ Vault, hybridSigner }"} <span className="text-faint">from</span>{" "}
-                <span className="text-amber">&quot;strongroom-sdk&quot;</span>;{"\n\n"}
+                <span className="text-accent">&quot;countersign-sdk&quot;</span>;{"\n\n"}
                 <span className="text-faint">const</span> vault = Vault.connect({"{ contractId: VAULT_ID });\n\n"}
                 <span className="text-faint">{"// customer 1003 deposits here"}</span>
-                {"\nvault.depositAddress("}<span className="text-amber">1003n</span>{");\n\n"}
+                {"\nvault.depositAddress("}<span className="text-accent">1003n</span>{");\n\n"}
                 <span className="text-faint">await</span> vault.withdraw({"{\n  to, amount: "}
-                <span className="text-amber">20_000_000n</span>,{"\n  signer: hybridSigner(keys),\n  feePayer,\n});"}
+                <span className="text-accent">20_000_000n</span>,{"\n  signer: hybridSigner(keys),\n  feePayer,\n});"}
               </pre>
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line-2 px-5 py-3.5 font-mono text-xs">
                 <div className="flex flex-wrap gap-2">
@@ -191,7 +191,7 @@ export default function Home() {
                     <RowIn key={d.hash} i={i}>
                       <Td>Deposit, customer {d.customer}</Td>
                       <Td>{d.amount} XLM</Td>
-                      <Td className="text-amber">credited by to_muxed_id</Td>
+                      <Td className="text-accent">credited by to_muxed_id</Td>
                       <Td>
                         <TxLink hash={d.hash} />
                       </Td>
@@ -223,7 +223,7 @@ export default function Home() {
                     <RowIn key={a.hash} i={9 + i}>
                       <Td>{a.what}</Td>
                       <Td>{null}</Td>
-                      <Td className={a.tone === "green" ? "text-green" : "text-amber"}>{a.result}</Td>
+                      <Td className={a.tone === "green" ? "text-green" : "text-accent"}>{a.result}</Td>
                       <Td>
                         <TxLink hash={a.hash} />
                       </Td>
@@ -264,7 +264,7 @@ export default function Home() {
               <Reveal delay={0.15}>
                 <p className={lead}>Free on testnet. The same contract goes to mainnet once it has been audited.</p>
                 <div className="mt-8 flex flex-wrap gap-3">
-                  <a href="https://github.com/DiegoPoveda01/strongroom" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-amber px-5 font-medium text-ink">
+                  <a href="https://github.com/DiegoPoveda01/countersign" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-medium text-ink">
                     Read the code
                   </a>
                   <a href="#evidence" className="inline-flex min-h-11 items-center rounded-lg border border-line-2 bg-ink/70 px-5 text-soft">
@@ -281,12 +281,12 @@ export default function Home() {
       <footer className="relative overflow-hidden border-t border-line">
         <p
           aria-hidden="true"
-          className="pointer-events-none mx-auto max-w-[1180px] px-6 pt-14 text-center text-[clamp(64px,15vw,210px)] leading-[0.8] font-semibold tracking-[-0.06em] text-transparent select-none [-webkit-text-stroke:1px_#2a2c29] [mask-image:linear-gradient(to_bottom,black_40%,transparent)] md:px-8"
+          className="pointer-events-none mx-auto max-w-[1180px] px-6 pt-14 text-center text-[clamp(64px,15vw,210px)] leading-[0.8] font-semibold tracking-[-0.06em] text-transparent select-none [-webkit-text-stroke:1px_#282a2e] [mask-image:linear-gradient(to_bottom,black_40%,transparent)] md:px-8"
         >
-          Strongroom
+          Countersign
         </p>
         <div className={`${wrap} flex flex-wrap justify-between gap-x-8 gap-y-4 py-7 font-mono text-xs text-faint`}>
-          <span>Strongroom, built for Stellar Hacks: Full Orbit (2026). MIT licence.</span>
+          <span>Countersign, built for Stellar Hacks: Full Orbit (2026). MIT licence.</span>
           <span>Runs on Soroban, Protocol 30 (CAP‑84, CAP‑87).</span>
           <span>Testnet only. Not audited.</span>
         </div>
@@ -310,10 +310,10 @@ function TxLink({ hash }: { hash: string }) {
 function Logo() {
   return (
     <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-      <circle cx="11" cy="11" r="9.5" fill="none" stroke="#FFB000" strokeWidth="1.5" />
-      <circle cx="7.8" cy="10" r="2.2" fill="none" stroke="#FFB000" strokeWidth="1.2" />
-      <circle cx="14.2" cy="10" r="2.2" fill="#FFB000" />
-      <path d="M8.5 15h5" stroke="#FFB000" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="11" cy="11" r="9.5" fill="none" stroke="#4D8EFF" strokeWidth="1.5" />
+      <circle cx="7.8" cy="10" r="2.2" fill="none" stroke="#4D8EFF" strokeWidth="1.2" />
+      <circle cx="14.2" cy="10" r="2.2" fill="#4D8EFF" />
+      <path d="M8.5 15h5" stroke="#4D8EFF" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }

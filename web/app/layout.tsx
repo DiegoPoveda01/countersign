@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Strongroom: quantum-safe custody on Stellar",
+  title: "Countersign: quantum-safe custody on Stellar",
   description:
     "One Soroban vault, a deposit address per customer (CAP-84), and withdrawals that need Ed25519 and ML-DSA-65 signatures (CAP-87).",
 };

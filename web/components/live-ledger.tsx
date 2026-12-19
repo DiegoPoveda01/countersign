@@ -138,17 +138,17 @@ export function LiveLedger() {
           </thead>
           <tbody className="text-soft">
             {rows.map(([id, r]) => (
-              <tr key={id} className={`transition-colors duration-1000 ${fresh === id ? "bg-amber/10" : ""}`}>
+              <tr key={id} className={`transition-colors duration-1000 ${fresh === id ? "bg-accent/10" : ""}`}>
                 <td className="border-b border-line px-5 py-3 text-text">{id}</td>
                 <td className="border-b border-line px-5 py-3 text-faint">{shortAddr(depositAddress(VAULT_ID, BigInt(id)))}</td>
                 <td className="border-b border-line px-5 py-3 text-right">
                   <span className="mr-3 inline-block h-[3px] w-16 bg-line-2 align-middle">
-                    <span className="block h-full bg-amber" style={{ width: `${Number((r.credited * 100n) / max)}%` }} />
+                    <span className="block h-full bg-accent" style={{ width: `${Number((r.credited * 100n) / max)}%` }} />
                   </span>
                   {xlm(r.credited)}
                 </td>
                 <td className="border-b border-line px-5 py-3">
-                  <a href={txUrl(r.lastTx)} target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4 hover:text-amber">
+                  <a href={txUrl(r.lastTx)} target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4 hover:text-accent">
                     {short(r.lastTx)}
                   </a>
                 </td>
@@ -217,7 +217,7 @@ function TryIt() {
           }}
           inputMode="numeric"
           aria-invalid={!valid}
-          className="w-44 rounded-md border border-line-2 bg-ink px-2.5 py-1.5 text-[13px] text-text outline-none focus:border-amber"
+          className="w-44 rounded-md border border-line-2 bg-ink px-2.5 py-1.5 text-[13px] text-text outline-none focus:border-accent"
         />
         {!valid && <span className="text-red">a whole number up to 2^64 − 1</span>}
       </label>
@@ -229,7 +229,7 @@ function TryIt() {
             <button
               type="button"
               onClick={() => navigator.clipboard.writeText(command).then(() => setCopied(true))}
-              className="min-h-8 shrink-0 rounded-md border border-line-2 px-2.5 text-xs text-soft hover:border-amber hover:text-amber"
+              className="min-h-8 shrink-0 rounded-md border border-line-2 px-2.5 text-xs text-soft hover:border-accent hover:text-accent"
             >
               {copied ? "copied" : "copy"}
             </button>

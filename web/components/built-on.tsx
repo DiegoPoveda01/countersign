@@ -1,6 +1,6 @@
 /*
   "Built on" strip. Marks are drawn here as plain glyphs, not copies of anyone's logo:
-  each one names a piece of the stack Strongroom actually uses.
+  each one names a piece of the stack Countersign actually uses.
 */
 const ITEMS: { name: string; glyph: React.ReactNode }[] = [
   { name: "Stellar", glyph: <circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.4" /> },
@@ -28,7 +28,7 @@ function Track({ hidden }: { hidden?: boolean }) {
     <ul className="marquee-track" aria-hidden={hidden || undefined}>
       {ITEMS.map((it) => (
         <li key={it.name} className="flex shrink-0 items-center gap-2.5 text-[15px] text-muted">
-          <svg width="18" height="18" viewBox="0 0 18 18" className="text-amber" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 18 18" className="text-accent" aria-hidden="true">
             {it.glyph}
           </svg>
           {it.name}

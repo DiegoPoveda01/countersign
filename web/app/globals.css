@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-ink: #0a0b0a;
-  --color-panel: #111211;
-  --color-line: #1a1c1a;
-  --color-line-2: #242624;
-  --color-steel: #3a3c37;
-  --color-text: #f3f1ec;
-  --color-soft: #c9cbc6;
-  --color-muted: #a3a6a0;
-  --color-faint: #7a7d78;
-  --color-amber: #ffb000;
+  --color-ink: #080a0e;
+  --color-panel: #0F1115;
+  --color-line: #191b1f;
+  --color-line-2: #232529;
+  --color-steel: #383a3e;
+  --color-text: #eef1f6;
+  --color-soft: #c6cad3;
+  --color-muted: #a0a4ad;
+  --color-faint: #767a82;
+  --color-accent: #4d8eff;
   --color-green: #3dd68c;
   --color-red: #ff5a55;
   --font-sans: var(--font-geist-sans);
@@ -62,6 +62,6 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-amber);
+  outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }

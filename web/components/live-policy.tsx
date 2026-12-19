@@ -119,7 +119,7 @@ export function LivePolicy() {
       "Spent today",
       <span key="s" className="inline-flex items-center gap-3">
         <span className="inline-block h-[3px] w-24 bg-line-2">
-          <span className="block h-full bg-amber" style={{ width: `${Math.min(used, 100)}%` }} />
+          <span className="block h-full bg-accent" style={{ width: `${Math.min(used, 100)}%` }} />
         </span>
         {xlm(state.spentToday)} of {xlm(state.limit)}
       </span>,
@@ -141,7 +141,7 @@ export function LivePolicy() {
     ["Guardian", shortAddr(state.guardian), "can freeze and veto, cannot move funds"],
     [
       "Recovery",
-      state.recoveryEta === null ? "no new keys proposed" : <span key="r" className="text-amber">new keys from {when(state.recoveryEta)}</span>,
+      state.recoveryEta === null ? "no new keys proposed" : <span key="r" className="text-accent">new keys from {when(state.recoveryEta)}</span>,
       `${shortAddr(state.recovery)} proposes, current keys can cancel`,
     ],
   ];

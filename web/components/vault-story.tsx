@@ -23,8 +23,8 @@ import { HYBRID_WITHDRAWAL, short, txUrl } from "@/lib/evidence";
 */
 
 const C = 320; // centre of the 640x640 drawing
-const STEEL = "#3A3C37";
-const AMBER = "#FFB000";
+const STEEL = "#383A3E";
+const ACCENT = "#4D8EFF";
 const GREEN = "#3DD68C";
 const RED = "#FF5A55";
 const BOLT_ANGLES = [0, 45, 90, 135, 225, 270, 315]; // none at 180°, where the hinge is
@@ -50,9 +50,9 @@ export function VaultStory() {
   });
 
   const edTurn = useTransform(p, [0.005, 0.2], [0, 250]);
-  const edColor = useTransform(p, [0.005, 0.03, 0.5, 0.54], [STEEL, AMBER, AMBER, GREEN]);
+  const edColor = useTransform(p, [0.005, 0.03, 0.5, 0.54], [STEEL, ACCENT, ACCENT, GREEN]);
   const mlTurn = useTransform(p, [0.34, 0.48], [0, -210]);
-  const mlColor = useTransform(p, [0.34, 0.4, 0.48, 0.52], [STEEL, AMBER, AMBER, GREEN]);
+  const mlColor = useTransform(p, [0.34, 0.4, 0.48, 0.52], [STEEL, ACCENT, ACCENT, GREEN]);
   const lattice = useTransform(p, [0.34, 0.48], [0.18, 1]);
   const boltX = useTransform(p, [0.53, 0.61], [0, -30]);
   const wheel = useTransform(p, [0.53, 0.63], [0, 150]);
@@ -99,8 +99,8 @@ export function VaultStory() {
                   className="absolute inset-[10.9375%] rounded-full"
                   style={{
                     transform: `translateZ(${-(i + 1) * 3.5}px)`,
-                    background: i === 8 ? "#0F100F" : `rgb(${38 - i * 2},${39 - i * 2},${36 - i * 2})`,
-                    boxShadow: "inset 0 0 0 1px #3A3C37",
+                    background: i === 8 ? "#0D0F13" : `rgb(${38 - i * 2},${39 - i * 2},${36 - i * 2})`,
+                    boxShadow: "inset 0 0 0 1px #383A3E",
                   }}
                 />
               ))}
@@ -114,23 +114,23 @@ export function VaultStory() {
                       width={40}
                       height={18}
                       rx={2}
-                      fill="#262724"
+                      fill="#24262A"
                       stroke={STEEL}
                       style={{ x: boltX }}
                     />
                   </g>
                 ))}
 
-                <circle cx={C} cy={C} r={250} fill="#1B1C1A" />
-                <motion.circle cx={C} cy={C} r={250} fill="none" stroke="#4A4C46" strokeWidth={1.5} {...draw(reduce)} />
-                <motion.circle cx={C} cy={C} r={232} fill="none" stroke="#2E302C" {...draw(reduce, 0.15)} />
-                <circle cx={C} cy={C} r={214} fill="#141514" />
-                <motion.circle cx={C} cy={C} r={214} fill="none" stroke="#2A2C28" {...draw(reduce, 0.25)} />
-                <motion.circle cx={C} cy={C} r={150} fill="none" stroke="#1F201E" strokeDasharray="2 6" {...draw(reduce, 0.35)} />
+                <circle cx={C} cy={C} r={250} fill="#191B1F" />
+                <motion.circle cx={C} cy={C} r={250} fill="none" stroke="#46494F" strokeWidth={1.5} {...draw(reduce)} />
+                <motion.circle cx={C} cy={C} r={232} fill="none" stroke="#2C2E32" {...draw(reduce, 0.15)} />
+                <circle cx={C} cy={C} r={214} fill="#121418" />
+                <motion.circle cx={C} cy={C} r={214} fill="none" stroke="#282A2E" {...draw(reduce, 0.25)} />
+                <motion.circle cx={C} cy={C} r={150} fill="none" stroke="#1D1F23" strokeDasharray="2 6" {...draw(reduce, 0.35)} />
 
                 {/* hinge knuckles on the door edge */}
-                <rect x={62} y={226} width={16} height={44} rx={3} fill="#262724" stroke={STEEL} />
-                <rect x={62} y={370} width={16} height={44} rx={3} fill="#262724" stroke={STEEL} />
+                <rect x={62} y={226} width={16} height={44} rx={3} fill="#24262A" stroke={STEEL} />
+                <rect x={62} y={370} width={16} height={44} rx={3} fill="#24262A" stroke={STEEL} />
 
                 <Dial cx={232} cy={290} turn={edTurn} color={edColor} label="ed25519">
                   {Array.from({ length: 50 }, (_, i) => {
@@ -143,13 +143,13 @@ export function VaultStory() {
                         y1={290 - Math.cos(a) * r1}
                         x2={232 + Math.sin(a) * 50}
                         y2={290 - Math.cos(a) * 50}
-                        stroke="#5A5C56"
+                        stroke="#56595F"
                         strokeWidth={i % 5 === 0 ? 1.4 : 0.8}
                       />
                     );
                   })}
-                  <circle cx={232} cy={290} r={14} fill="#1F201E" stroke="#4A4C46" />
-                  <rect x={229.5} y={250} width={5} height={26} rx={2} fill="#4A4C46" />
+                  <circle cx={232} cy={290} r={14} fill="#1D1F23" stroke="#46494F" />
+                  <rect x={229.5} y={250} width={5} height={26} rx={2} fill="#46494F" />
                 </Dial>
 
                 <Dial cx={408} cy={290} turn={mlTurn} color={mlColor} label="ml‑dsa‑65">
@@ -158,7 +158,7 @@ export function VaultStory() {
                       <circle key={i} cx={x} cy={y} r={2.1} fill={GREEN} />
                     ))}
                   </motion.g>
-                  <circle cx={408} cy={290} r={9} fill="#1F201E" stroke="#4A4C46" />
+                  <circle cx={408} cy={290} r={9} fill="#1D1F23" stroke="#46494F" />
                 </Dial>
 
                 {/* handwheel */}
@@ -170,17 +170,17 @@ export function VaultStory() {
                     const y = 450 - Math.cos(r) * 46;
                     return (
                       <g key={a}>
-                        <line x1={C} y1={450} x2={x} y2={y} stroke="#4A4C46" strokeWidth={6} strokeLinecap="round" />
-                        <circle cx={x} cy={y} r={7} fill="#262724" stroke="#5A5C56" />
+                        <line x1={C} y1={450} x2={x} y2={y} stroke="#46494F" strokeWidth={6} strokeLinecap="round" />
+                        <circle cx={x} cy={y} r={7} fill="#24262A" stroke="#56595F" />
                       </g>
                     );
                   })}
-                  <circle cx={C} cy={450} r={13} fill="#262724" stroke="#5A5C56" />
+                  <circle cx={C} cy={450} r={13} fill="#24262A" stroke="#56595F" />
                 </motion.g>
 
                 {/* rejected stamp, only during the attack */}
                 <motion.g style={{ opacity: reject }}>
-                  <rect x={196} y={124} width={248} height={36} rx={4} fill="#1A0F0E" stroke={RED} />
+                  <rect x={196} y={124} width={248} height={36} rx={4} fill="#101216" stroke={RED} />
                   <text x={C} y={147} textAnchor="middle" fill={RED} fontFamily="var(--font-geist-mono)" fontSize={13}>
                     rejected, nothing moved
                   </text>
@@ -216,7 +216,7 @@ function Dial({
 }) {
   return (
     <g>
-      <circle cx={cx} cy={cy} r={60} fill="#181917" />
+      <circle cx={cx} cy={cy} r={60} fill="#16181C" />
       <motion.circle cx={cx} cy={cy} r={60} fill="none" strokeWidth={1.6} style={{ stroke: color }} />
       {/* fixed index mark */}
       <motion.path d={`M${cx - 6} ${cy - 72} h12 l-6 9 Z`} style={{ fill: color }} />
@@ -225,7 +225,7 @@ function Dial({
         <circle cx={cx} cy={cy} r={52} fill="none" />
         {children}
       </motion.g>
-      <text x={cx} y={cy + 86} textAnchor="middle" fill="#7A7D78" fontFamily="var(--font-geist-mono)" fontSize={13}>
+      <text x={cx} y={cy + 86} textAnchor="middle" fill="#767A82" fontFamily="var(--font-geist-mono)" fontSize={13}>
         {label}
       </text>
     </g>
@@ -264,9 +264,9 @@ function Interior({ open }: { open: MotionValue<number> }) {
           <circle cx={C} cy={C} r={258} />
         </clipPath>
         <radialGradient id="sr-glow" cx="62%" cy="45%" r="60%">
-          <stop offset="0" stopColor="#FFB000" stopOpacity="0.16" />
-          <stop offset="0.55" stopColor="#FFB000" stopOpacity="0.04" />
-          <stop offset="1" stopColor="#FFB000" stopOpacity="0" />
+          <stop offset="0" stopColor="#4D8EFF" stopOpacity="0.16" />
+          <stop offset="0.55" stopColor="#4D8EFF" stopOpacity="0.04" />
+          <stop offset="1" stopColor="#4D8EFF" stopOpacity="0" />
         </radialGradient>
         <linearGradient id="sr-shadow" x1="0" x2="1">
           <stop offset="0" stopColor="#000" stopOpacity="0.9" />
@@ -278,7 +278,7 @@ function Interior({ open }: { open: MotionValue<number> }) {
         </filter>
       </defs>
       <g clipPath="url(#sr-opening)">
-        <rect width={640} height={640} fill="#0C0D0C" />
+        <rect width={640} height={640} fill="#0A0C10" />
         {/* warm light inside, spilling out as the door opens */}
         <motion.rect width={640} height={640} fill="url(#sr-glow)" style={{ opacity: glow }} />
         {boxes.map((b) => {
@@ -286,9 +286,9 @@ function Interior({ open }: { open: MotionValue<number> }) {
           const fresh = b.id === 1003;
           return (
             <g key={b.id}>
-              <rect x={b.x} y={b.y} width={80} height={46} rx={3} fill="#121312" stroke="#262824" />
-              <line x1={b.x + 30} y1={b.y + 31} x2={b.x + 50} y2={b.y + 31} stroke="#33352F" strokeWidth={2} strokeLinecap="round" />
-              <text x={b.x + 8} y={b.y + 17} fill="#4A4C46" fontFamily="var(--font-geist-mono)" fontSize={11}>
+              <rect x={b.x} y={b.y} width={80} height={46} rx={3} fill="#101216" stroke="#24262A" />
+              <line x1={b.x + 30} y1={b.y + 31} x2={b.x + 50} y2={b.y + 31} stroke="#303236" strokeWidth={2} strokeLinecap="round" />
+              <text x={b.x + 8} y={b.y + 17} fill="#46494F" fontFamily="var(--font-geist-mono)" fontSize={11}>
                 {b.id}
               </text>
               {(credited || fresh) && (
@@ -300,13 +300,13 @@ function Interior({ open }: { open: MotionValue<number> }) {
                     height={46}
                     rx={3}
                     fill="none"
-                    stroke={fresh ? GREEN : AMBER}
+                    stroke={fresh ? GREEN : ACCENT}
                     strokeDasharray={fresh ? "4 3" : undefined}
                   />
-                  <text x={b.x + 8} y={b.y + 17} fill={fresh ? GREEN : AMBER} fontFamily="var(--font-geist-mono)" fontSize={11}>
+                  <text x={b.x + 8} y={b.y + 17} fill={fresh ? GREEN : ACCENT} fontFamily="var(--font-geist-mono)" fontSize={11}>
                     {b.id}
                   </text>
-                  <text x={b.x + 72} y={b.y + 40} textAnchor="end" fill={fresh ? GREEN : AMBER} fontFamily="var(--font-geist-mono)" fontSize={10}>
+                  <text x={b.x + 72} y={b.y + 40} textAnchor="end" fill={fresh ? GREEN : ACCENT} fontFamily="var(--font-geist-mono)" fontSize={10}>
                     {fresh ? "new" : b.id === 1001 ? "5 XLM" : "10 XLM"}
                   </text>
                 </BoxLight>
@@ -318,27 +318,27 @@ function Interior({ open }: { open: MotionValue<number> }) {
         <motion.rect width={640} height={640} fill="url(#sr-shadow)" style={{ opacity: shadow }} />
       </g>
       {/* light leaking through the seam when the seal breaks */}
-      <motion.circle cx={C} cy={C} r={252} fill="none" stroke="#FFD27A" strokeWidth={7} filter="url(#sr-blur)" style={{ opacity: seam }} />
-      <motion.circle cx={C} cy={C} r={251} fill="none" stroke="#FFE7B0" strokeWidth={1.5} style={{ opacity: seam }} />
+      <motion.circle cx={C} cy={C} r={252} fill="none" stroke="#9CC0FF" strokeWidth={7} filter="url(#sr-blur)" style={{ opacity: seam }} />
+      <motion.circle cx={C} cy={C} r={251} fill="none" stroke="#CFE0FF" strokeWidth={1.5} style={{ opacity: seam }} />
       {/* frame plate with a round opening */}
       <path
         fillRule="evenodd"
         d={`M36 24h568a12 12 0 0 1 12 12v568a12 12 0 0 1-12 12H36a12 12 0 0 1-12-12V36a12 12 0 0 1 12-12Z M${C - 258} ${C}a258 258 0 1 0 516 0a258 258 0 1 0-516 0Z`}
-        fill="#151615"
-        stroke="#2A2C28"
+        fill="#131519"
+        stroke="#282A2E"
       />
-      <circle cx={C} cy={C} r={258} fill="none" stroke="#33352F" strokeWidth={2} />
+      <circle cx={C} cy={C} r={258} fill="none" stroke="#303236" strokeWidth={2} />
       {[
         [48, 48],
         [592, 48],
         [48, 592],
         [592, 592],
       ].map(([x, y]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={y} r={4} fill="#22231F" stroke="#3A3C37" />
+        <circle key={`${x}-${y}`} cx={x} cy={y} r={4} fill="#1F2125" stroke="#383A3E" />
       ))}
       {/* hinge pins on the frame */}
-      <rect x={34} y={222} width={30} height={52} rx={4} fill="#1D1E1B" stroke={STEEL} />
-      <rect x={34} y={366} width={30} height={52} rx={4} fill="#1D1E1B" stroke={STEEL} />
+      <rect x={34} y={222} width={30} height={52} rx={4} fill="#1B1D21" stroke={STEEL} />
+      <rect x={34} y={366} width={30} height={52} rx={4} fill="#1B1D21" stroke={STEEL} />
     </svg>
   );
 }
@@ -382,7 +382,7 @@ const STEPS = [
     rail: "Inside",
     title: "Inside, a box for every customer.",
     body: "CAP‑84 folds a customer id into the vault’s address, so ten thousand customers need one contract, not ten thousand accounts. The transfer event says whose box to fill.",
-    status: <span className="text-amber">to_muxed_id=1001, 5 XLM credited</span>,
+    status: <span className="text-accent">to_muxed_id=1001, 5 XLM credited</span>,
   },
 ];
 
@@ -402,7 +402,7 @@ function StepText({ step }: { step: number }) {
           without two signatures: Ed25519, and ML‑DSA‑65, which a quantum computer can’t forge.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <a href="#evidence" className="inline-flex min-h-11 items-center rounded-lg bg-amber px-5 font-medium text-ink">
+          <a href="#evidence" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-medium text-ink">
             Check it on the ledger
           </a>
           <a href="#how" className="inline-flex min-h-11 items-center rounded-lg border border-line-2 px-5 font-medium">
@@ -512,7 +512,7 @@ function Ring({
       cy={C}
       r={r}
       fill="none"
-      stroke="#262824"
+      stroke="#24262A"
       strokeDasharray={dash}
       transform={`rotate(-90 ${C} ${C})`}
       style={dash || reduce ? { opacity: reduce ? 1 : len } : { pathLength: len }}
@@ -522,18 +522,18 @@ function Ring({
 
 function ScrollLine({ p, reduce, d, from, to }: { p: MotionValue<number>; reduce: boolean | null; d: string; from: number; to: number }) {
   const len = useTransform(p, [from, to], [0, 1]);
-  return <motion.path d={d} fill="none" stroke="#1E201D" style={reduce ? undefined : { pathLength: len }} />;
+  return <motion.path d={d} fill="none" stroke="#1C1E22" style={reduce ? undefined : { pathLength: len }} />;
 }
 
 function Tick({ p, at, ...line }: { p: MotionValue<number>; at: number; x1: number; y1: number; x2: number; y2: number }) {
   const o = useTransform(p, [at, at + 0.01], [0, 1]);
-  return <motion.line {...line} stroke="#33352F" style={{ opacity: o }} />;
+  return <motion.line {...line} stroke="#303236" style={{ opacity: o }} />;
 }
 
 function Label({ p, at, x, y, text }: { p: MotionValue<number>; at: number; x: number; y: number; text: string }) {
   const o = useTransform(p, [at, at + 0.03], [0, 1]);
   return (
-    <motion.text x={x} y={y} fill="#4A4C46" fontFamily="var(--font-geist-mono)" fontSize={16} style={{ opacity: o }}>
+    <motion.text x={x} y={y} fill="#46494F" fontFamily="var(--font-geist-mono)" fontSize={16} style={{ opacity: o }}>
       {text}
     </motion.text>
   );
@@ -545,7 +545,7 @@ function Progress({ p }: { p: MotionValue<number> }) {
   return (
     <div className="pointer-events-none absolute top-1/2 right-4 hidden h-[42svh] -translate-y-1/2 md:block lg:right-6" aria-hidden="true">
       <div className="relative h-full w-px bg-line-2">
-        <motion.div className="absolute inset-0 origin-top bg-amber" style={{ scaleY: fill }} />
+        <motion.div className="absolute inset-0 origin-top bg-accent" style={{ scaleY: fill }} />
         {STEP_AT.slice(1).map((t) => (
           <span
             key={t}

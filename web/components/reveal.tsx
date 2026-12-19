@@ -56,12 +56,12 @@ export function Words({ text, className, as = "h2" }: { text: string; className?
   );
 }
 
-/** Section label: amber index, mono name. */
+/** Section label: blue index, mono name. */
 export function Eyebrow({ n, children }: { n: string; children: React.ReactNode }) {
   return (
     <Reveal>
       <p className="mb-5 flex items-center gap-3 font-mono text-[12px] tracking-[0.08em] text-faint uppercase">
-        <span className="text-amber">{n}</span>
+        <span className="text-accent">{n}</span>
         <span className="h-px w-8 bg-line-2" />
         {children}
       </p>
@@ -69,14 +69,14 @@ export function Eyebrow({ n, children }: { n: string; children: React.ReactNode 
   );
 }
 
-/** Thin amber bar at the top of the window that tracks how far down the page you are. */
+/** Thin blue bar at the top of the window that tracks how far down the page you are. */
 export function PageProgress() {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.4 });
   return (
     <motion.div
       aria-hidden="true"
-      className="fixed inset-x-0 top-0 z-30 h-[2px] origin-left bg-amber"
+      className="fixed inset-x-0 top-0 z-30 h-[2px] origin-left bg-accent"
       style={{ scaleX }}
     />
   );

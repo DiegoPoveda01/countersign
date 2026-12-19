@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 /*
   Page background: columns of ledger hashes that drift with the scroll.
   Every five seconds (Stellar's ledger close time) one hash is "closed" and glows,
-  mostly amber, sometimes green. Kept dim and masked away from the reading column.
+  mostly blue, sometimes green. Kept dim and masked away from the reading column.
 */
 const HEX = "0123456789abcdef";
 const COL_W = 104;
@@ -63,7 +63,7 @@ export function LedgerField() {
           const x = i * COL_W + 12;
           const y = j * ROW_H - off;
           let alpha = 0.075;
-          let rgb = "201,203,198";
+          let rgb = "198,202,211";
           for (const g of glows) {
             if (g.k !== k) continue;
             const age = (t - g.t) / GLOW_MS;
@@ -84,7 +84,7 @@ export function LedgerField() {
         lastClose = t;
         const k = (Math.random() * cells.length) | 0;
         cells[k] = hash();
-        glows.push({ k, t, rgb: Math.random() < 0.8 ? "255,176,0" : "61,214,140" });
+        glows.push({ k, t, rgb: Math.random() < 0.8 ? "77,142,255" : "61,214,140" });
       }
       glows = glows.filter((g) => t - g.t < GLOW_MS);
       // a few hashes change every frame so the field never sits still
