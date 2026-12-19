@@ -163,7 +163,7 @@ npm run demo                      # fresh vault and full walkthrough on testnet
 cd ../web && npm install && npm run dev   # http://localhost:3000
 ```
 
-CI runs on every push: contract tests and WASM build; SDK typecheck, tests and `verify` against testnet; web lint, build and typecheck.
+CI runs on every push: `cargo fmt --check`, `clippy -D warnings`, contract tests and WASM build; SDK typecheck, tests and `verify` against testnet; web lint, build and typecheck.
 
 ## What is real and what is not
 

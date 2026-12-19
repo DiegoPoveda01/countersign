@@ -14,6 +14,7 @@ How to build, test and run Strongroom. For people and coding agents alike.
 | Goal | Command | Needs |
 |---|---|---|
 | Contract tests | `cargo test` | Rust |
+| Contract lint | `cargo fmt --all --check && cargo clippy --all-targets -- -D warnings` | rustfmt, clippy |
 | Contract WASM | `stellar contract build` | Rust + `wasm32v1-none`, Stellar CLI 30+ |
 | SDK tests | `cd sdk && npm install && npm test` | Node 22.18+ |
 | SDK types | `cd sdk && npm run typecheck` | |
