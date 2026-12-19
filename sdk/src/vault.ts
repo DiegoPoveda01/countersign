@@ -18,6 +18,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { depositAddress } from "./muxed.ts";
 import type { Signer } from "./signer.ts";
+import { toMovement, type Movement } from "./ledger.ts";
 
 export interface VaultOptions {
   contractId: string;
@@ -76,6 +77,40 @@ export class Vault {
   /** The Ed25519 and ML-DSA-65 public keys stored in the contract. */
   async signers(): Promise<{ ed: Uint8Array; pq: Uint8Array }> {
     return this.read(this.contractId, "signers", []) as Promise<{ ed: Uint8Array; pq: Uint8Array }>;
+  }
+
+  /**
+   * Every transfer into or out of the vault for an asset, oldest first, read
+   * from the asset contract's events. Pass the vault's deployment ledger as
+   * `startLedger` to scan less. Public RPC nodes keep about seven days of
+   * events; older ones need an archive RPC or your own indexer.
+   */
+  async movements(asset = this.nativeAsset, startLedger?: number): Promise<Movement[]> {
+    const latest = (await this.server.getLatestLedger()).sequence;
+    const vault = new Address(this.contractId).toScVal().toXDR("base64");
+    const filters: rpc.Server.GetEventsRequest["filters"] = [
+      { type: "contract", contractIds: [asset], topics: [["*", "*", vault, "**"], ["*", vault, "*", "**"]] },
+    ];
+    const out: Movement[] = [];
+    let page = await retryBusy(() =>
+      this.server.getEvents({ startLedger: startLedger ?? Math.max(1, latest - EVENT_WINDOW), filters, limit: 200 }),
+    );
+    for (;;) {
+      for (const e of page.events) {
+        const m = toMovement(this.contractId, {
+          topic: e.topic.map((t) => scValToNative(t)),
+          value: scValToNative(e.value),
+          txHash: e.txHash,
+          ledger: e.ledger,
+        });
+        if (m) out.push(m);
+      }
+      // Each request scans a bounded range of ledgers; the cursor says where it stopped.
+      const scannedTo = Number(BigInt(page.cursor.split("-")[0]) >> 32n);
+      if (page.events.length < 200 && scannedTo >= page.latestLedger) return out;
+      const cursor = page.cursor;
+      page = await retryBusy(() => this.server.getEvents({ cursor, filters, limit: 200 }));
+    }
   }
 
   /**
@@ -158,6 +193,23 @@ function hybridScVal(sig: { ed: Uint8Array; pq: Uint8Array }): xdr.ScVal {
     { type: { ed: ["symbol", null], pq: ["symbol", null] } },
   );
 }
+
+// Public RPC answers -32001 when a client scans too fast; wait and try again.
+async function retryBusy<T>(call: () => Promise<T>, attempts = 5): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await call();
+    } catch (e) {
+      // The SDK rejects with the raw JSON-RPC error object, not an Error.
+      const message = (e as { message?: string }).message ?? "";
+      if (i >= attempts || !/processing limit/.test(message)) throw e;
+      await new Promise((r) => setTimeout(r, 1000 * i));
+    }
+  }
+}
+
+// A little under the seven days of events public testnet RPC keeps.
+const EVENT_WINDOW = 120_000;
 
 // Read-only simulation needs a source account but never loads or checks it.
 const NULL_ACCOUNT = StrKey.encodeEd25519PublicKey(Buffer.alloc(32));

@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
-import { Vault, ed25519OnlySigner, generateKeys, hybridSigner, parseDepositAddress, toHex } from "../src/index.ts";
+import { Vault, ed25519OnlySigner, generateKeys, hybridSigner, parseDepositAddress, tally, toHex } from "../src/index.ts";
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 const evidence = JSON.parse(readFileSync(new URL("../../evidence/testnet.json", import.meta.url), "utf8"));
@@ -71,6 +71,25 @@ await check("withdrawal signed with the wrong pair of keys is refused now", asyn
 });
 
 await check("vault balance", async () => `${Number(await vault.balance()) / 1e7} XLM`);
+
+// Rebuild per-customer balances from the asset contract's events alone.
+await check("per-customer deposits rebuilt from chain events match the evidence", async () => {
+  const first = await (await fetch(`${HORIZON}/transactions/${evidence.deposits[0].hash}`)).json();
+  const expired = "skipped: the deposits are older than the RPC's event window (about 7 days)";
+  const moves = await vault.movements(undefined, first.ledger).catch((e: Error) => {
+    if (/startLedger/i.test(e.message)) return null;
+    throw e;
+  });
+  if (!moves) return expired;
+  const t = tally(moves);
+  const xlm = (stroops: bigint) => Number(stroops) / 1e7;
+  const allMatch = evidence.deposits.every(
+    (d: { customerId: string; amount: string }) => t.customers.get(BigInt(d.customerId)) === BigInt(d.amount),
+  );
+  return allMatch && t.net === (await vault.balance())
+    ? [...t.customers].map(([id, v]) => `${id}: ${xlm(v)}`).join(", ") + ` XLM, withdrawn ${xlm(t.withdrawn)}`
+    : false;
+});
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed");
 process.exit(failed ? 1 : 0);

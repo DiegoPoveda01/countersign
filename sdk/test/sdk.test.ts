@@ -13,6 +13,8 @@ import {
   keysToJSON,
   parseDepositAddress,
   publicKeys,
+  tally,
+  toMovement,
 } from "../src/index.ts";
 
 const VAULT = "CD6O5OHMI6TDHXXAKP2RPHXRYH73KY4QWK52UI4NIPPT64H2IF2Y25GU";
@@ -56,4 +58,25 @@ test("SDK derives the same public keys the contract tests use", () => {
 test("keys serialize to JSON and back", () => {
   const keys = generateKeys();
   assert.deepEqual(keysFromJSON(keysToJSON(keys)), keys);
+});
+
+test("transfer events become per-customer balances", () => {
+  const G = "GASDLWQE3ZXCUNFQP2EFSBTKTP276UUNKZVTXCTVQD2UYBTDXCDA7SHC";
+  const ev = (from: string, to: string, value: unknown) => ({ topic: ["transfer", from, to, "native"], value, txHash: "h", ledger: 1 });
+  const moves = [
+    ev(G, VAULT, { amount: 50n, to_muxed_id: 1001n }),
+    ev(G, VAULT, { amount: 30n, to_muxed_id: 1003n }),
+    ev(G, VAULT, { amount: 20n, to_muxed_id: 1001n }),
+    ev(G, VAULT, 7n), // plain address, no customer
+    ev(VAULT, G, 15n), // withdrawal
+    ev(G, G, 99n), // unrelated
+  ]
+    .map((e) => toMovement(VAULT, e))
+    .filter((m) => m !== null);
+  assert.equal(moves.length, 5);
+  const t = tally(moves);
+  assert.deepEqual([...t.customers], [[1001n, 70n], [1003n, 30n]]);
+  assert.equal(t.untagged, 7n);
+  assert.equal(t.withdrawn, 15n);
+  assert.equal(t.net, 92n);
 });
