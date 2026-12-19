@@ -6,6 +6,7 @@ import {
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
+  useSpring,
   useTransform,
   type MotionValue,
 } from "motion/react";
@@ -17,7 +18,8 @@ import { HYBRID_WITHDRAWAL, short, txUrl } from "@/lib/evidence";
   0.06  attacker turns the ed25519 dial          -> rejected, door shudders
   0.32  custodian turns the ml-dsa-65 dial        -> lattice lights up
   0.52  bolts retract, wheel turns
-  0.66  door swings open on its hinge, boxes show
+  0.61  the seal breaks: light leaks round the rim and the door lifts out of the frame
+  0.66  the door swings open on its hinge (spring-damped, so it feels heavy), boxes light up one by one
 */
 
 const C = 320; // centre of the 640x640 drawing
@@ -54,8 +56,16 @@ export function VaultStory() {
   const lattice = useTransform(p, [0.34, 0.48], [0.18, 1]);
   const boltX = useTransform(p, [0.53, 0.61], [0, -30]);
   const wheel = useTransform(p, [0.53, 0.63], [0, 150]);
-  const doorY = useTransform(p, [0.66, 0.86], [0, -76]);
-  const shake = useTransform(p, [0.2, 0.215, 0.23, 0.245, 0.26], [0, -7, 6, -3, 0]);
+  // slow to start, fast through the middle, a last push to the stop
+  const doorRaw = useTransform(p, [0.66, 0.7, 0.84, 0.88], [0, -5, -60, -68]);
+  const doorY = useSpring(doorRaw, { stiffness: 90, damping: 16, mass: 1.4 });
+  const doorZ = useTransform(p, [0.6, 0.645], [0, 22]);
+  const faceShade = useTransform(doorY, [0, -68], [0, 0.45]);
+  const shake = useTransform(
+    p,
+    [0.2, 0.215, 0.23, 0.245, 0.26, 0.615, 0.625, 0.635, 0.645],
+    [0, -7, 6, -3, 0, 0, -2, 1.5, 0],
+  );
   const reject = useTransform(p, [0.19, 0.21, 0.3, 0.32], [0, 1, 1, 0]);
 
   return (
@@ -66,18 +76,34 @@ export function VaultStory() {
           <Progress p={p} />
 
           {/* the vault */}
-          <div className="relative order-first mx-auto aspect-square w-full max-w-[min(560px,52svh)] lg:order-none lg:max-w-[560px]">
+          <div
+            className="relative order-first mx-auto aspect-square w-full max-w-[min(560px,52svh)] lg:order-none lg:max-w-[560px]"
+            style={{ perspective: 1400 }}
+          >
             <Blueprint p={p} reduce={reduce} />
             <Interior open={p} />
             <motion.div
               className="absolute inset-0"
               style={{
-                rotateY: doorY,
+                rotateY: reduce ? doorRaw : doorY,
+                z: reduce ? 0 : doorZ,
                 x: reduce ? 0 : shake,
                 transformOrigin: "9% 50%",
-                transformPerspective: 1400,
+                transformStyle: "preserve-3d",
               }}
             >
+              {/* the door's thickness: stacked slabs behind the face, seen edge-on as it swings */}
+              {Array.from({ length: 9 }, (_, i) => (
+                <div
+                  key={i}
+                  className="absolute inset-[10.9375%] rounded-full"
+                  style={{
+                    transform: `translateZ(${-(i + 1) * 3.5}px)`,
+                    background: i === 8 ? "#0F100F" : `rgb(${38 - i * 2},${39 - i * 2},${36 - i * 2})`,
+                    boxShadow: "inset 0 0 0 1px #3A3C37",
+                  }}
+                />
+              ))}
               <svg viewBox="0 0 640 640" className="h-full w-full" aria-hidden="true">
                 {/* bolts sit behind the door ring and slide into the frame */}
                 {BOLT_ANGLES.map((a) => (
@@ -160,6 +186,11 @@ export function VaultStory() {
                   </text>
                 </motion.g>
               </svg>
+              {/* the face darkens as it turns away from the light */}
+              <motion.div
+                className="pointer-events-none absolute inset-[10.9375%] rounded-full bg-black"
+                style={{ opacity: faceShade, transform: "translateZ(0.5px)" }}
+              />
             </motion.div>
           </div>
         </div>
@@ -214,8 +245,12 @@ function latticePoints(cx: number, cy: number, r: number) {
 }
 
 // what is behind the door: the frame, and one deposit box per customer id
+const LIGHT_AT: Record<number, number> = { 1001: 0.8, 1002: 0.84, 1003: 0.88 };
+
 function Interior({ open }: { open: MotionValue<number> }) {
-  const lit = useTransform(open, [0.84, 0.92], [0, 1]);
+  const seam = useTransform(open, [0.6, 0.64, 0.7, 0.82], [0, 1, 0.9, 0]);
+  const glow = useTransform(open, [0.64, 0.8], [0, 1]);
+  const shadow = useTransform(open, [0.64, 0.72, 0.9], [0, 0.85, 0.45]);
   const boxes = [];
   let id = 989; // puts 1001–1003 right of the hinge, where the open door does not cover them
   for (let row = 0; row < 7; row++)
@@ -228,9 +263,24 @@ function Interior({ open }: { open: MotionValue<number> }) {
         <clipPath id="sr-opening">
           <circle cx={C} cy={C} r={258} />
         </clipPath>
+        <radialGradient id="sr-glow" cx="62%" cy="45%" r="60%">
+          <stop offset="0" stopColor="#FFB000" stopOpacity="0.16" />
+          <stop offset="0.55" stopColor="#FFB000" stopOpacity="0.04" />
+          <stop offset="1" stopColor="#FFB000" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="sr-shadow" x1="0" x2="1">
+          <stop offset="0" stopColor="#000" stopOpacity="0.9" />
+          <stop offset="0.45" stopColor="#000" stopOpacity="0.35" />
+          <stop offset="0.7" stopColor="#000" stopOpacity="0" />
+        </linearGradient>
+        <filter id="sr-blur" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="5" />
+        </filter>
       </defs>
       <g clipPath="url(#sr-opening)">
         <rect width={640} height={640} fill="#0C0D0C" />
+        {/* warm light inside, spilling out as the door opens */}
+        <motion.rect width={640} height={640} fill="url(#sr-glow)" style={{ opacity: glow }} />
         {boxes.map((b) => {
           const credited = b.id === 1001 || b.id === 1002;
           const fresh = b.id === 1003;
@@ -242,7 +292,7 @@ function Interior({ open }: { open: MotionValue<number> }) {
                 {b.id}
               </text>
               {(credited || fresh) && (
-                <motion.g style={{ opacity: lit }}>
+                <BoxLight open={open} at={LIGHT_AT[b.id]}>
                   <rect
                     x={b.x}
                     y={b.y}
@@ -259,12 +309,17 @@ function Interior({ open }: { open: MotionValue<number> }) {
                   <text x={b.x + 72} y={b.y + 40} textAnchor="end" fill={fresh ? GREEN : AMBER} fontFamily="var(--font-geist-mono)" fontSize={10}>
                     {fresh ? "new" : b.id === 1001 ? "5 XLM" : "10 XLM"}
                   </text>
-                </motion.g>
+                </BoxLight>
               )}
             </g>
           );
         })}
+        {/* the open door's shadow falls across the boxes near the hinge */}
+        <motion.rect width={640} height={640} fill="url(#sr-shadow)" style={{ opacity: shadow }} />
       </g>
+      {/* light leaking through the seam when the seal breaks */}
+      <motion.circle cx={C} cy={C} r={252} fill="none" stroke="#FFD27A" strokeWidth={7} filter="url(#sr-blur)" style={{ opacity: seam }} />
+      <motion.circle cx={C} cy={C} r={251} fill="none" stroke="#FFE7B0" strokeWidth={1.5} style={{ opacity: seam }} />
       {/* frame plate with a round opening */}
       <path
         fillRule="evenodd"
@@ -286,6 +341,12 @@ function Interior({ open }: { open: MotionValue<number> }) {
       <rect x={34} y={366} width={30} height={52} rx={4} fill="#1D1E1B" stroke={STEEL} />
     </svg>
   );
+}
+
+function BoxLight({ open, at, children }: { open: MotionValue<number>; at: number; children: React.ReactNode }) {
+  const o = useTransform(open, [at, at + 0.03], [0, 1]);
+  const y = useTransform(open, [at, at + 0.03], [4, 0]);
+  return <motion.g style={{ opacity: o, y }}>{children}</motion.g>;
 }
 
 const STEPS = [
