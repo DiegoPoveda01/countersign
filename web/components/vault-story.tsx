@@ -13,11 +13,11 @@ import { HYBRID_WITHDRAWAL, short, txUrl } from "@/lib/evidence";
 
 /*
   One sticky scene, driven by scroll progress p (0..1) through a tall section:
-  0.00  hero, door closed
-  0.14  attacker turns the ed25519 dial          -> rejected, door shudders
-  0.42  custodian turns the ml-dsa-65 dial        -> lattice lights up
-  0.60  bolts retract, wheel turns
-  0.74  door swings open on its hinge, boxes show
+  0.00  hero; the first scroll already turns the ed25519 dial and draws the blueprint
+  0.06  attacker turns the ed25519 dial          -> rejected, door shudders
+  0.32  custodian turns the ml-dsa-65 dial        -> lattice lights up
+  0.52  bolts retract, wheel turns
+  0.66  door swings open on its hinge, boxes show
 */
 
 const C = 320; // centre of the 640x640 drawing
@@ -26,7 +26,7 @@ const AMBER = "#FFB000";
 const GREEN = "#3DD68C";
 const RED = "#FF5A55";
 const BOLT_ANGLES = [0, 45, 90, 135, 225, 270, 315]; // none at 180°, where the hinge is
-const STEP_AT = [0, 0.14, 0.42, 0.6, 0.74];
+const STEP_AT = [0, 0.06, 0.32, 0.52, 0.66];
 
 const draw = (reduce: boolean | null, delay = 0) =>
   reduce
@@ -47,25 +47,27 @@ export function VaultStory() {
     if (s !== step) setStep(s);
   });
 
-  const edTurn = useTransform(p, [0.16, 0.32], [0, 250]);
-  const edColor = useTransform(p, [0.16, 0.2, 0.58, 0.62], [STEEL, AMBER, AMBER, GREEN]);
-  const mlTurn = useTransform(p, [0.44, 0.58], [0, -210]);
-  const mlColor = useTransform(p, [0.44, 0.5, 0.58, 0.62], [STEEL, AMBER, AMBER, GREEN]);
-  const lattice = useTransform(p, [0.44, 0.58], [0.18, 1]);
-  const boltX = useTransform(p, [0.62, 0.7], [0, -30]);
-  const wheel = useTransform(p, [0.62, 0.72], [0, 150]);
-  const doorY = useTransform(p, [0.74, 0.92], [0, -76]);
-  const shake = useTransform(p, [0.32, 0.335, 0.35, 0.365, 0.38], [0, -7, 6, -3, 0]);
-  const reject = useTransform(p, [0.31, 0.33, 0.4, 0.42], [0, 1, 1, 0]);
+  const edTurn = useTransform(p, [0.005, 0.2], [0, 250]);
+  const edColor = useTransform(p, [0.005, 0.03, 0.5, 0.54], [STEEL, AMBER, AMBER, GREEN]);
+  const mlTurn = useTransform(p, [0.34, 0.48], [0, -210]);
+  const mlColor = useTransform(p, [0.34, 0.4, 0.48, 0.52], [STEEL, AMBER, AMBER, GREEN]);
+  const lattice = useTransform(p, [0.34, 0.48], [0.18, 1]);
+  const boltX = useTransform(p, [0.53, 0.61], [0, -30]);
+  const wheel = useTransform(p, [0.53, 0.63], [0, 150]);
+  const doorY = useTransform(p, [0.66, 0.86], [0, -76]);
+  const shake = useTransform(p, [0.2, 0.215, 0.23, 0.245, 0.26], [0, -7, 6, -3, 0]);
+  const reject = useTransform(p, [0.19, 0.21, 0.3, 0.32], [0, 1, 1, 0]);
 
   return (
-    <section ref={ref} className="relative h-[460vh] border-b border-line">
+    <section ref={ref} className="relative h-[420vh] border-b border-line">
       <div className="sticky top-0 flex h-svh items-center overflow-hidden">
         <div className="mx-auto grid w-full max-w-[1180px] items-center gap-6 px-6 pt-16 md:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:pt-0">
           <StepText step={step} />
+          <Progress p={p} />
 
           {/* the vault */}
           <div className="relative order-first mx-auto aspect-square w-full max-w-[min(560px,52svh)] lg:order-none lg:max-w-[560px]">
+            <Blueprint p={p} reduce={reduce} />
             <Interior open={p} />
             <motion.div
               className="absolute inset-0"
@@ -152,8 +154,8 @@ export function VaultStory() {
 
                 {/* rejected stamp, only during the attack */}
                 <motion.g style={{ opacity: reject }}>
-                  <rect x={232} y={176} width={176} height={30} rx={4} fill="#1A0F0E" stroke={RED} />
-                  <text x={C} y={196} textAnchor="middle" fill={RED} fontFamily="var(--font-geist-mono)" fontSize={13}>
+                  <rect x={196} y={124} width={248} height={36} rx={4} fill="#1A0F0E" stroke={RED} />
+                  <text x={C} y={147} textAnchor="middle" fill={RED} fontFamily="var(--font-geist-mono)" fontSize={13}>
                     rejected, nothing moved
                   </text>
                 </motion.g>
@@ -370,6 +372,127 @@ function StepText({ step }: { step: number }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/*
+  Engineering-drawing background, centred on the vault and drawn by scroll
+  (stroke-dashoffset via pathLength), so the very first scroll visibly does something.
+*/
+const RINGS = [
+  { r: 300, from: 0, to: 0.12, dash: undefined },
+  { r: 345, from: 0.02, to: 0.22, dash: "2 7" },
+  { r: 430, from: 0.06, to: 0.34, dash: undefined },
+  { r: 560, from: 0.12, to: 0.5, dash: "1 9" },
+  { r: 720, from: 0.2, to: 0.7, dash: undefined },
+];
+
+function Blueprint({ p, reduce }: { p: MotionValue<number>; reduce: boolean | null }) {
+  return (
+    <svg
+      viewBox="-640 -640 1920 1920"
+      className="pointer-events-none absolute top-[-100%] left-[-100%] h-[300%] w-[300%] [mask-image:radial-gradient(circle_at_center,black_24%,transparent_42%)]"
+      aria-hidden="true"
+    >
+      {RINGS.map((ring) => (
+        <Ring key={ring.r} p={p} reduce={reduce} {...ring} />
+      ))}
+      <ScrollLine p={p} reduce={reduce} d={`M${C - 900} ${C}H${C + 900}`} from={0} to={0.18} />
+      <ScrollLine p={p} reduce={reduce} d={`M${C} ${C - 900}V${C + 900}`} from={0.01} to={0.2} />
+      <ScrollLine p={p} reduce={reduce} d={`M${C - 636} ${C - 636}L${C + 636} ${C + 636}`} from={0.1} to={0.4} />
+      <ScrollLine p={p} reduce={reduce} d={`M${C - 636} ${C + 636}L${C + 636} ${C - 636}`} from={0.14} to={0.44} />
+      {/* ticks on the 345 ring */}
+      {Array.from({ length: 72 }, (_, i) => {
+        const a = (i / 72) * Math.PI * 2;
+        const r1 = i % 6 === 0 ? 352 : 348;
+        return (
+          <Tick
+            key={i}
+            p={p}
+            at={0.02 + (i / 72) * 0.25}
+            x1={C + Math.cos(a) * 345}
+            y1={C + Math.sin(a) * 345}
+            x2={C + Math.cos(a) * (r1 + 8)}
+            y2={C + Math.sin(a) * (r1 + 8)}
+          />
+        );
+      })}
+      {/* dimension callouts */}
+      <Label p={p} at={0.04} x={C + 304} y={C - 10} text="R 300" />
+      <Label p={p} at={0.12} x={C + 434} y={C - 10} text="R 430" />
+      <Label p={p} at={0.3} x={C + 564} y={C - 10} text="R 560" />
+      <Label p={p} at={0.08} x={C + 10} y={C - 734} text="ed25519, 64 B" />
+      <Label p={p} at={0.36} x={C + 10} y={C + 744} text="ml‑dsa‑65, 3,309 B" />
+      <Label p={p} at={0.6} x={C - 712} y={C - 10} text="hinge" />
+    </svg>
+  );
+}
+
+function Ring({
+  p,
+  reduce,
+  r,
+  from,
+  to,
+  dash,
+}: {
+  p: MotionValue<number>;
+  reduce: boolean | null;
+  r: number;
+  from: number;
+  to: number;
+  dash?: string;
+}) {
+  const len = useTransform(p, [from, to], [0, 1]);
+  return (
+    <motion.circle
+      cx={C}
+      cy={C}
+      r={r}
+      fill="none"
+      stroke="#262824"
+      strokeDasharray={dash}
+      transform={`rotate(-90 ${C} ${C})`}
+      style={dash || reduce ? { opacity: reduce ? 1 : len } : { pathLength: len }}
+    />
+  );
+}
+
+function ScrollLine({ p, reduce, d, from, to }: { p: MotionValue<number>; reduce: boolean | null; d: string; from: number; to: number }) {
+  const len = useTransform(p, [from, to], [0, 1]);
+  return <motion.path d={d} fill="none" stroke="#1E201D" style={reduce ? undefined : { pathLength: len }} />;
+}
+
+function Tick({ p, at, ...line }: { p: MotionValue<number>; at: number; x1: number; y1: number; x2: number; y2: number }) {
+  const o = useTransform(p, [at, at + 0.01], [0, 1]);
+  return <motion.line {...line} stroke="#33352F" style={{ opacity: o }} />;
+}
+
+function Label({ p, at, x, y, text }: { p: MotionValue<number>; at: number; x: number; y: number; text: string }) {
+  const o = useTransform(p, [at, at + 0.03], [0, 1]);
+  return (
+    <motion.text x={x} y={y} fill="#4A4C46" fontFamily="var(--font-geist-mono)" fontSize={16} style={{ opacity: o }}>
+      {text}
+    </motion.text>
+  );
+}
+
+// thin rail on the right edge: how far through the story you are, with a mark per step
+function Progress({ p }: { p: MotionValue<number> }) {
+  const fill = useTransform(p, [0, 0.9], [0, 1]);
+  return (
+    <div className="pointer-events-none absolute top-1/2 right-4 hidden h-[42svh] -translate-y-1/2 md:block lg:right-6" aria-hidden="true">
+      <div className="relative h-full w-px bg-line-2">
+        <motion.div className="absolute inset-0 origin-top bg-amber" style={{ scaleY: fill }} />
+        {STEP_AT.slice(1).map((t) => (
+          <span
+            key={t}
+            className="absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full border border-steel bg-ink"
+            style={{ top: `${(t / 0.9) * 100}%` }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
