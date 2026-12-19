@@ -1,3 +1,8 @@
+import { BuiltOn } from "@/components/built-on";
+import { LedgerField } from "@/components/ledger-field";
+import { Eyebrow, PageProgress, Reveal, Words } from "@/components/reveal";
+import { AddressArt, DepositArt, LockingDoor, ReleaseArt, Replay, RowIn, Seal, SizeBars } from "@/components/section-art";
+import { SmoothScroll } from "@/components/smooth-scroll";
 import { VaultStory } from "@/components/vault-story";
 import { DEPOSITS, HYBRID_WITHDRAWAL, SIZES, VAULT_ID, contractUrl, short, txUrl } from "@/lib/evidence";
 
@@ -6,9 +11,11 @@ const h2 = "text-[clamp(32px,3.8vw,48px)] leading-[1.04] font-semibold tracking-
 const lead = "mt-4 max-w-[560px] text-[17px] leading-relaxed text-muted";
 
 export default function Home() {
-  const maxBytes = Math.max(...SIZES.map((s) => s.bytes));
   return (
     <>
+      <SmoothScroll />
+      <LedgerField />
+      <PageProgress />
       <header className="fixed inset-x-0 top-0 z-20 border-b border-line bg-ink/85 backdrop-blur-sm">
         <div className={`${wrap} flex items-center justify-between gap-4 py-4`}>
           <a href="#" className="flex items-center gap-2.5">
@@ -26,66 +33,67 @@ export default function Home() {
 
       <main>
         <VaultStory />
+        <BuiltOn />
 
         <section id="how" className="border-b border-line">
-          <div className={`${wrap} py-24`}>
-            <h2 className={h2}>How a coin gets in, and how it gets out.</h2>
-            <p className={lead}>
-              Exchanges keep customer funds in one omnibus wallet. Strongroom makes that wallet quantum‑safe without
-              changing how deposits arrive.
-            </p>
-            <ol className="mt-12 grid border-t border-line-2 md:grid-cols-3">
+          <div className={`${wrap} py-28`}>
+            <Eyebrow n="01">How it works</Eyebrow>
+            <Words text="How a coin gets in, and how it gets out." className={h2} />
+            <Reveal delay={0.15}>
+              <p className={lead}>
+                Exchanges keep customer funds in one omnibus wallet. Strongroom makes that wallet quantum‑safe without
+                changing how deposits arrive.
+              </p>
+            </Reveal>
+            <ol className="mt-14 grid border-t border-line-2 md:grid-cols-3">
               {[
                 ["The customer gets an address", "CAP‑84 folds a customer id into the vault’s address. No account to open, no reserve to fund.", "vault + id 1003 = W…", "text-faint"],
                 ["The deposit is credited", "The transfer event names the customer, so the indexer knows whose balance to raise.", "transfer, to_muxed_id=1001", "text-amber"],
                 ["Withdrawals need both keys", "The vault’s __check_auth verifies Ed25519 and ML‑DSA‑65 over the same payload.", "ed25519 ok, ml_dsa_65 ok, released", "text-green"],
               ].map(([t, b, code, color], i) => (
-                <li key={t} className={`py-7 md:px-7 ${i === 0 ? "md:pl-0" : "border-line-2 md:border-l"} ${i === 2 ? "md:pr-0" : ""}`}>
-                  <p className="font-mono text-[13px] text-faint">Step {i + 1}</p>
-                  <h3 className="mt-2.5 text-xl font-semibold tracking-[-0.02em]">{t}</h3>
-                  <p className="mt-2.5 text-[15px] leading-relaxed text-muted">{b}</p>
-                  <p className={`mt-4 font-mono text-xs ${color}`}>{code}</p>
+                <li key={t} className={`py-8 md:px-7 ${i === 0 ? "md:pl-0" : "border-line-2 md:border-l"} ${i === 2 ? "md:pr-0" : ""}`}>
+                  <Reveal delay={i * 0.12}>
+                    <div className="mb-6 rounded-lg border border-line bg-ink/70 px-3 py-4">
+                      {[<AddressArt key="a" />, <DepositArt key="d" />, <ReleaseArt key="r" />][i]}
+                    </div>
+                    <p className="font-mono text-[13px] text-faint">Step {i + 1}</p>
+                    <h3 className="mt-2.5 text-xl font-semibold tracking-[-0.02em]">{t}</h3>
+                    <p className="mt-2.5 text-[15px] leading-relaxed text-muted">{b}</p>
+                    <p className={`mt-4 font-mono text-xs ${color}`}>{code}</p>
+                  </Reveal>
                 </li>
               ))}
             </ol>
 
-            <div className="mt-20 grid gap-10 lg:grid-cols-[1fr_1.4fr]">
+            <div className="mt-24 grid gap-10 lg:grid-cols-[1fr_1.4fr]">
               <div>
-                <h3 className="text-2xl font-semibold tracking-[-0.02em]">The price of the second key</h3>
-                <p className="mt-2.5 max-w-[380px] text-[15px] leading-relaxed text-muted">
-                  A post‑quantum signature is fifty times larger than Ed25519. Protocol 30 verifies it on chain anyway, and
-                  the whole withdrawal still fits in one transaction.
-                </p>
+                <Words as="h3" text="The price of the second key" className="text-2xl font-semibold tracking-[-0.02em]" />
+                <Reveal delay={0.1}>
+                  <p className="mt-2.5 max-w-[380px] text-[15px] leading-relaxed text-muted">
+                    A post‑quantum signature is fifty times larger than Ed25519. Protocol 30 verifies it on chain anyway,
+                    and the whole withdrawal still fits in one transaction.
+                  </p>
+                </Reveal>
               </div>
-              <dl className="font-mono text-[13px] text-soft">
-                {SIZES.map((s, i) => (
-                  <div key={s.label} className="grid grid-cols-[150px_1fr_64px] items-center gap-3.5 border-b border-line py-2.5 last:border-0 sm:grid-cols-[190px_1fr_70px]">
-                    <dt className="text-muted">{s.label}</dt>
-                    <span
-                      className="block h-2.5 min-w-[3px] rounded-sm"
-                      style={{
-                        width: `${(s.bytes / maxBytes) * 100}%`,
-                        background: ["#FFB000", "#2F6B4E", "#3DD68C", "#4A4C46"][i],
-                      }}
-                    />
-                    <dd className="text-right">{s.bytes.toLocaleString("en-US")} B</dd>
-                  </div>
-                ))}
-              </dl>
+              <SizeBars sizes={SIZES} />
             </div>
           </div>
         </section>
 
         <section id="integrate" className="border-b border-line">
-          <div className={`${wrap} grid gap-12 py-24 lg:grid-cols-[1fr_1.3fr]`}>
+          <div className={`${wrap} grid gap-12 py-28 lg:grid-cols-[1fr_1.3fr]`}>
             <div>
-              <h2 className={h2}>Two signatures, one call.</h2>
-              <p className={lead}>The SDK builds the authorization, signs it with both keys and submits the transaction.</p>
-              <p className="mt-7 inline-flex rounded-lg border border-line-2 px-3.5 py-2.5 font-mono text-[13px] text-soft">
-                npm install strongroom-sdk
-              </p>
-              <p className="mt-3 font-mono text-xs text-faint">Package not on npm yet. It ships with the repo.</p>
+              <Eyebrow n="02">Integrate</Eyebrow>
+              <Words text="Two signatures, one call." className={h2} />
+              <Reveal delay={0.15}>
+                <p className={lead}>The SDK builds the authorization, signs it with both keys and submits the transaction.</p>
+                <p className="mt-7 inline-flex rounded-lg border border-line-2 bg-ink/70 px-3.5 py-2.5 font-mono text-[13px] text-soft">
+                  npm install strongroom-sdk
+                </p>
+                <p className="mt-3 font-mono text-xs text-faint">Package not on npm yet. It ships with the repo.</p>
+              </Reveal>
             </div>
+            <Reveal delay={0.1} className="flex flex-col gap-5">
             <div className="overflow-hidden rounded-xl border border-line-2 bg-panel">
               <p className="border-b border-line-2 px-5 py-3.5 font-mono text-[13px] text-soft">withdraw.ts</p>
               <pre className="overflow-x-auto px-5 py-5 font-mono text-[13px] leading-[1.75] text-soft">
@@ -105,13 +113,23 @@ export default function Home() {
                 <span className="text-faint">4,348 B</span>
               </div>
             </div>
+            <Replay />
+            </Reveal>
           </div>
         </section>
 
         <section id="evidence" className="border-b border-line">
-          <div className={`${wrap} py-24`}>
-            <h2 className={h2}>Don’t trust the page. Check the ledger.</h2>
-            <p className={lead}>Each hash below opens on stellar.expert.</p>
+          <div className={`${wrap} py-28`}>
+            <div className="flex flex-wrap items-end justify-between gap-8">
+              <div>
+                <Eyebrow n="03">Evidence</Eyebrow>
+                <Words text="Don’t trust the page. Check the ledger." className={h2} />
+                <Reveal delay={0.15}>
+                  <p className={lead}>Each hash below opens on stellar.expert.</p>
+                </Reveal>
+              </div>
+              <Seal />
+            </div>
             <div className="mt-10 overflow-x-auto">
               <table className="w-full min-w-[680px] border-collapse font-mono text-[13px]">
                 <thead>
@@ -124,30 +142,30 @@ export default function Home() {
                   </tr>
                 </thead>
                 <tbody className="text-soft">
-                  {DEPOSITS.map((d) => (
-                    <tr key={d.hash}>
+                  {DEPOSITS.map((d, i) => (
+                    <RowIn key={d.hash} i={i}>
                       <Td>Deposit, customer {d.customer}</Td>
                       <Td>{d.amount} XLM</Td>
                       <Td className="text-amber">credited by to_muxed_id</Td>
                       <Td>
                         <TxLink hash={d.hash} />
                       </Td>
-                    </tr>
+                    </RowIn>
                   ))}
-                  <tr>
+                  <RowIn i={2}>
                     <Td>Withdrawal, Ed25519 only</Td>
                     <Td>{HYBRID_WITHDRAWAL.amount} XLM</Td>
                     <Td className="text-red">rejected, InvalidAction</Td>
                     <Td className="text-faint">failed in simulation</Td>
-                  </tr>
-                  <tr>
+                  </RowIn>
+                  <RowIn i={3}>
                     <Td>Withdrawal, both keys</Td>
                     <Td>{HYBRID_WITHDRAWAL.amount} XLM</Td>
                     <Td className="text-green">released</Td>
                     <Td>
                       <TxLink hash={HYBRID_WITHDRAWAL.hash} />
                     </Td>
-                  </tr>
+                  </RowIn>
                 </tbody>
               </table>
             </div>
@@ -161,16 +179,37 @@ export default function Home() {
         </section>
 
         <section>
-          <div className={`${wrap} py-28`}>
-            <h2 className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}>
-              Move the omnibus wallet before the quantum computer arrives.
-            </h2>
-            <p className={lead}>Free on testnet. The same contract goes to mainnet once it has been audited.</p>
+          <div className={`${wrap} grid items-center gap-12 py-32 lg:grid-cols-[1.2fr_1fr]`}>
+            <div>
+              <Eyebrow n="04">Next</Eyebrow>
+              <Words
+                text="Move the omnibus wallet before the quantum computer arrives."
+                className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}
+              />
+              <Reveal delay={0.15}>
+                <p className={lead}>Free on testnet. The same contract goes to mainnet once it has been audited.</p>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <a href="https://github.com/DiegoPoveda01/strongroom" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-amber px-5 font-medium text-ink">
+                    Read the code
+                  </a>
+                  <a href="#evidence" className="inline-flex min-h-11 items-center rounded-lg border border-line-2 bg-ink/70 px-5 text-soft">
+                    See the transactions
+                  </a>
+                </div>
+              </Reveal>
+            </div>
+            <LockingDoor />
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-line">
+      <footer className="relative overflow-hidden border-t border-line">
+        <p
+          aria-hidden="true"
+          className="pointer-events-none mx-auto max-w-[1180px] px-6 pt-14 text-center text-[clamp(64px,15vw,210px)] leading-[0.8] font-semibold tracking-[-0.06em] text-transparent select-none [-webkit-text-stroke:1px_#2a2c29] [mask-image:linear-gradient(to_bottom,black_40%,transparent)] md:px-8"
+        >
+          Strongroom
+        </p>
         <div className={`${wrap} flex flex-wrap justify-between gap-x-8 gap-y-4 py-7 font-mono text-xs text-faint`}>
           <span>Strongroom, built for Stellar Hacks: Full Orbit (2026). MIT licence.</span>
           <span>Runs on Soroban, Protocol 30 (CAP‑84, CAP‑87).</span>
