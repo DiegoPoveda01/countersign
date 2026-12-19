@@ -2,28 +2,58 @@ extern crate std;
 
 use super::*;
 use soroban_sdk::{
-    testutils::{Address as _, Events as _, MuxedAddress as _},
-    token, Address, IntoVal, MuxedAddress, Val,
+    auth::ContractContext,
+    map,
+    testutils::{Address as _, Events as _, Ledger as _, MuxedAddress as _},
+    token, vec, Address, IntoVal, MuxedAddress, Symbol, Val,
 };
+
+const LIMIT: i128 = 100;
+const DELAY: u64 = 86_400;
+const START: u64 = 1_800_000_000;
 
 struct Fixture {
     env: Env,
     vault: Address,
     payload: BytesN<32>,
     sig: HybridSig,
+    asset: Address,
+    treasury: Address,
+    guardian: Address,
+    recovery: Address,
+}
+
+fn pk(env: &Env) -> Signers {
+    Signers {
+        ed: BytesN::from_array(env, include_bytes!("../fixtures/ed_pk.bin")),
+        pq: BytesN::from_array(env, include_bytes!("../fixtures/pq_pk.bin")),
+    }
 }
 
 fn setup() -> Fixture {
     let env = Env::default();
-    let ed = BytesN::from_array(&env, include_bytes!("../fixtures/ed_pk.bin"));
-    let pq = BytesN::from_array(&env, include_bytes!("../fixtures/pq_pk.bin"));
-    let vault = env.register(Vault, (ed, pq));
+    env.ledger().set_timestamp(START);
+    let asset = Address::generate(&env);
+    let treasury = Address::generate(&env);
+    let guardian = Address::generate(&env);
+    let recovery = Address::generate(&env);
+    let config = Config { guardian: guardian.clone(), recovery: recovery.clone(), delay: DELAY };
+    let limits = map![&env, (asset.clone(), LIMIT)];
+    let allowed = vec![&env, treasury.clone()];
+    let vault = env.register(Vault, (pk(&env), config, limits, allowed));
     let payload = BytesN::from_array(&env, include_bytes!("../fixtures/payload.bin"));
     let sig = HybridSig {
         ed: BytesN::from_array(&env, include_bytes!("../fixtures/ed_sig.bin")),
         pq: BytesN::from_array(&env, include_bytes!("../fixtures/pq_sig.bin")),
     };
-    Fixture { env, vault, payload, sig }
+    Fixture { env, vault, payload, sig, asset, treasury, guardian, recovery }
+}
+
+fn auth(f: &Fixture, sig: HybridSig, contexts: Vec<Context>) -> Result<(), VaultError> {
+    let s: Val = sig.into_val(&f.env);
+    f.env
+        .try_invoke_contract_check_auth::<VaultError>(&f.vault, &f.payload, s, &contexts)
+        .map_err(|e| e.expect("contract error"))
 }
 
 fn check(f: &Fixture, sig: HybridSig) -> bool {
@@ -33,13 +63,40 @@ fn check(f: &Fixture, sig: HybridSig) -> bool {
         .is_ok()
 }
 
+fn call(f: &Fixture, contract: &Address, name: &str, args: Vec<Val>) -> Vec<Context> {
+    vec![
+        &f.env,
+        Context::Contract(ContractContext {
+            contract: contract.clone(),
+            fn_name: Symbol::new(&f.env, name),
+            args,
+        }),
+    ]
+}
+
+/// The authorization contexts of `asset.transfer(vault, to, amount)`.
+fn transfer(f: &Fixture, to: Val, amount: i128) -> Vec<Context> {
+    let args = vec![&f.env, f.vault.into_val(&f.env), to, amount.into_val(&f.env)];
+    call(f, &f.asset, "transfer", args)
+}
+
+fn withdraw(f: &Fixture, to: &Address, amount: i128) -> Result<(), VaultError> {
+    auth(f, f.sig.clone(), transfer(f, to.into_val(&f.env), amount))
+}
+
+fn client(f: &Fixture) -> VaultClient<'_> {
+    VaultClient::new(&f.env, &f.vault)
+}
+
+// ---- Both keys -------------------------------------------------------------
+
 #[test]
 fn both_keys_release() {
     let f = setup();
     f.env.cost_estimate().budget().reset_default();
-    assert!(check(&f, f.sig.clone()));
+    assert_eq!(withdraw(&f, &f.treasury, 10), Ok(()));
     std::println!(
-        "hybrid __check_auth: {} cpu instructions",
+        "hybrid __check_auth with policy: {} cpu instructions",
         f.env.cost_estimate().budget().cpu_instruction_cost()
     );
 }
@@ -76,32 +133,199 @@ fn signature_over_another_payload_is_rejected() {
 }
 
 #[test]
-fn signers_are_readable() {
+fn signers_and_config_are_readable() {
     let f = setup();
-    let s = VaultClient::new(&f.env, &f.vault).signers();
-    assert_eq!(s.ed.to_array(), *include_bytes!("../fixtures/ed_pk.bin"));
+    let c = client(&f);
+    assert_eq!(c.signers().ed.to_array(), *include_bytes!("../fixtures/ed_pk.bin"));
+    assert_eq!(c.config().delay, DELAY);
+    assert_eq!(c.allowed_from(&f.treasury), Some(0));
+    assert!(!c.frozen());
 }
+
+// ---- Policy on withdrawals -------------------------------------------------
+
+#[test]
+fn unknown_destination_is_rejected_even_with_both_keys() {
+    let f = setup();
+    let thief = Address::generate(&f.env);
+    assert_eq!(withdraw(&f, &thief, 1), Err(VaultError::DestinationNotAllowed));
+}
+
+#[test]
+fn muxed_destination_is_checked_by_its_account() {
+    let f = setup();
+    let exchange = MuxedAddress::new(f.treasury.clone(), 42);
+    let to: Val = exchange.into_val(&f.env);
+    assert_eq!(auth(&f, f.sig.clone(), transfer(&f, to, 5)), Ok(()));
+}
+
+#[test]
+fn daily_limit_adds_up_and_resets_the_next_day() {
+    let f = setup();
+    assert_eq!(withdraw(&f, &f.treasury, 60), Ok(()));
+    assert_eq!(withdraw(&f, &f.treasury, 41), Err(VaultError::OverDailyLimit));
+    assert_eq!(withdraw(&f, &f.treasury, 40), Ok(()));
+    assert_eq!(client(&f).policy(&f.asset).spent_today, LIMIT);
+
+    f.env.ledger().set_timestamp(START + DAY);
+    assert_eq!(client(&f).policy(&f.asset).spent_today, 0);
+    assert_eq!(withdraw(&f, &f.treasury, 100), Ok(()));
+}
+
+#[test]
+fn asset_without_a_limit_cannot_leave() {
+    let f = setup();
+    let other = Address::generate(&f.env);
+    let args = vec![
+        &f.env,
+        f.vault.into_val(&f.env),
+        f.treasury.into_val(&f.env),
+        1i128.into_val(&f.env),
+    ];
+    let ctx = call(&f, &other, "transfer", args);
+    assert_eq!(auth(&f, f.sig.clone(), ctx), Err(VaultError::OverDailyLimit));
+}
+
+#[test]
+fn approve_and_other_calls_are_not_permitted() {
+    let f = setup();
+    let args = vec![
+        &f.env,
+        f.vault.into_val(&f.env),
+        f.treasury.into_val(&f.env),
+        1_000i128.into_val(&f.env),
+        0u32.into_val(&f.env),
+    ];
+    let ctx = call(&f, &f.asset, "approve", args);
+    assert_eq!(auth(&f, f.sig.clone(), ctx), Err(VaultError::NotPermitted));
+}
+
+#[test]
+fn zero_or_negative_amounts_are_rejected() {
+    let f = setup();
+    assert_eq!(withdraw(&f, &f.treasury, 0), Err(VaultError::InvalidAmount));
+    assert_eq!(withdraw(&f, &f.treasury, -5), Err(VaultError::InvalidAmount));
+}
+
+#[test]
+fn calls_to_the_vault_itself_pass_the_policy() {
+    let f = setup();
+    let args = vec![&f.env, f.treasury.into_val(&f.env)];
+    let ctx = call(&f, &f.vault, "disallow", args);
+    assert_eq!(auth(&f, f.sig.clone(), ctx), Ok(()));
+}
+
+// ---- Changing the policy ---------------------------------------------------
+
+#[test]
+fn policy_changes_need_the_vault_itself() {
+    let f = setup();
+    let c = client(&f);
+    assert!(c.try_set_limit(&f.asset, &1_000).is_err());
+    assert!(c.try_allow(&Address::generate(&f.env)).is_err());
+    assert!(c.try_unfreeze().is_err());
+}
+
+#[test]
+fn new_destination_waits_for_the_delay() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let exchange = Address::generate(&f.env);
+    client(&f).allow(&exchange);
+    assert_eq!(client(&f).allowed_from(&exchange), Some(START + DELAY));
+    assert_eq!(withdraw(&f, &exchange, 1), Err(VaultError::DestinationNotAllowed));
+
+    f.env.ledger().set_timestamp(START + DELAY);
+    assert_eq!(withdraw(&f, &exchange, 1), Ok(()));
+}
+
+#[test]
+fn removing_a_destination_is_immediate() {
+    let f = setup();
+    f.env.mock_all_auths();
+    client(&f).disallow(&f.treasury);
+    assert_eq!(withdraw(&f, &f.treasury, 1), Err(VaultError::DestinationNotAllowed));
+}
+
+#[test]
+fn raising_the_limit_waits_lowering_it_does_not() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    c.set_limit(&f.asset, &500);
+    let p = c.policy(&f.asset);
+    assert_eq!((p.limit, p.pending_limit, p.pending_eta), (LIMIT, 500, START + DELAY));
+    assert_eq!(withdraw(&f, &f.treasury, 200), Err(VaultError::OverDailyLimit));
+
+    f.env.ledger().set_timestamp(START + DELAY);
+    assert_eq!(c.policy(&f.asset).limit, 500);
+    assert_eq!(withdraw(&f, &f.treasury, 200), Ok(()));
+
+    c.set_limit(&f.asset, &10);
+    assert_eq!(c.policy(&f.asset).limit, 10);
+}
+
+// ---- Guardian --------------------------------------------------------------
+
+#[test]
+fn guardian_freezes_and_only_both_keys_unfreeze() {
+    let f = setup();
+    let c = client(&f);
+    assert!(c.try_freeze().is_err(), "freeze needs the guardian");
+
+    f.env.mock_all_auths();
+    c.freeze();
+    assert_eq!(f.env.auths()[0].0, f.guardian);
+    assert_eq!(withdraw(&f, &f.treasury, 1), Err(VaultError::Frozen));
+
+    c.unfreeze();
+    assert_eq!(f.env.auths()[0].0, f.vault);
+    assert_eq!(withdraw(&f, &f.treasury, 1), Ok(()));
+}
+
+#[test]
+fn guardian_vetoes_pending_changes_but_not_active_ones() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    let exchange = Address::generate(&f.env);
+    c.allow(&exchange);
+    c.set_limit(&f.asset, &500);
+
+    c.veto(&exchange);
+    assert_eq!(f.env.auths()[0].0, f.guardian);
+    c.veto(&f.asset);
+    c.veto(&f.treasury);
+    assert_eq!(c.allowed_from(&exchange), None);
+    assert_eq!(c.policy(&f.asset).pending_limit, 0);
+    assert_eq!(c.allowed_from(&f.treasury), Some(0), "active destinations stay");
+
+    f.env.ledger().set_timestamp(START + DELAY);
+    assert_eq!(c.policy(&f.asset).limit, LIMIT);
+}
+
+// ---- Keys: rotation and recovery -------------------------------------------
 
 #[test]
 fn rotate_requires_the_vault_itself() {
     let f = setup();
-    let client = VaultClient::new(&f.env, &f.vault);
-    let s = client.signers();
-    assert!(client.try_rotate(&s.ed, &s.pq).is_err());
+    let c = client(&f);
+    let s = c.signers();
+    assert!(c.try_rotate(&s.ed, &s.pq).is_err());
 }
 
 #[test]
 fn rotate_swaps_keys_and_old_signature_stops_working() {
     let f = setup();
-    let client = VaultClient::new(&f.env, &f.vault);
+    let c = client(&f);
     let new_pq = BytesN::from_array(&f.env, include_bytes!("../fixtures/pq_other_pk.bin"));
-    let ed = client.signers().ed;
+    let ed = c.signers().ed;
 
     f.env.mock_all_auths();
-    client.rotate(&ed, &new_pq);
+    c.rotate(&ed, &new_pq);
     assert_eq!(f.env.events().all().events().len(), 1);
     assert_eq!(f.env.auths()[0].0, f.vault);
-    assert_eq!(client.signers().pq, new_pq);
+    assert_eq!(c.signers().pq, new_pq);
 
     // The old ML-DSA signature no longer opens the vault; the new key's does.
     assert!(!check(&f, f.sig.clone()));
@@ -109,6 +333,52 @@ fn rotate_swaps_keys_and_old_signature_stops_working() {
     sig.pq = BytesN::from_array(&f.env, include_bytes!("../fixtures/pq_other_sig.bin"));
     assert!(check(&f, sig));
 }
+
+fn replacement(env: &Env) -> Signers {
+    Signers {
+        ed: pk(env).ed,
+        pq: BytesN::from_array(env, include_bytes!("../fixtures/pq_other_pk.bin")),
+    }
+}
+
+#[test]
+fn lost_ml_dsa_key_is_recovered_after_the_delay() {
+    let f = setup();
+    let c = client(&f);
+    assert!(c.try_start_recovery(&replacement(&f.env)).is_err(), "needs the recovery address");
+
+    f.env.mock_all_auths();
+    c.start_recovery(&replacement(&f.env));
+    assert_eq!(f.env.auths()[0].0, f.recovery);
+    assert_eq!(c.recovery().unwrap().eta, START + DELAY);
+    assert_eq!(c.try_finish_recovery(), Err(Ok(VaultError::RecoveryNotReady)));
+
+    f.env.ledger().set_timestamp(START + DELAY);
+    c.finish_recovery();
+    assert_eq!(c.signers(), replacement(&f.env));
+    assert_eq!(c.recovery(), None);
+
+    let mut sig = f.sig.clone();
+    sig.pq = BytesN::from_array(&f.env, include_bytes!("../fixtures/pq_other_sig.bin"));
+    assert!(check(&f, sig));
+}
+
+#[test]
+fn current_keys_cancel_a_hostile_recovery() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    assert_eq!(c.try_cancel_recovery(), Err(Ok(VaultError::NoRecovery)));
+    c.start_recovery(&replacement(&f.env));
+    c.cancel_recovery();
+    assert_eq!(f.env.auths()[0].0, f.vault);
+
+    f.env.ledger().set_timestamp(START + DELAY);
+    assert_eq!(c.try_finish_recovery(), Err(Ok(VaultError::NoRecovery)));
+    assert_eq!(c.signers(), pk(&f.env));
+}
+
+// ---- Deposits --------------------------------------------------------------
 
 #[test]
 fn deposits_to_muxed_addresses_land_in_the_vault() {

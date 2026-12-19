@@ -1,10 +1,20 @@
 #![no_std]
 //! Strongroom vault.
 //!
-//! A Soroban custom account that releases funds only when an authorization is
-//! signed by two keys at once: a classical Ed25519 key and a post-quantum
-//! ML-DSA-65 key (verified on chain through CAP-87). Stealing one key is not
-//! enough to move anything.
+//! A Soroban custom account for a custodian's omnibus wallet.
+//!
+//! - **Two keys, both required.** `__check_auth` accepts an authorization only
+//!   when it is signed by a classical Ed25519 key and a post-quantum ML-DSA-65
+//!   key (verified on chain through CAP-87). Stealing one key moves nothing.
+//! - **Policy, enforced on chain.** Even with both keys, funds leave only by
+//!   `transfer`, only to approved destinations and only up to a daily limit
+//!   per asset. Loosening the policy (a new destination, a higher limit) waits
+//!   `delay` seconds; tightening it is immediate.
+//! - **A guardian** (for example the security team's account) can freeze the
+//!   vault and veto pending changes. It can never move funds.
+//! - **Recovery.** If a key is lost, the recovery address can propose a new
+//!   key pair, which is installed only after `delay`. The current keys can
+//!   cancel the proposal while it waits.
 //!
 //! Deposits need no code here. Each customer is given a CAP-84 muxed address
 //! (this contract's id plus a 64-bit customer id); the asset contract credits
@@ -15,7 +25,7 @@ use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contracterror, contractevent, contractimpl, contracttype,
     crypto::Hash,
-    Bytes, BytesN, Env, Vec,
+    symbol_short, Address, Bytes, BytesN, Env, IntoVal, Map, MuxedAddress, TryFromVal, Val, Vec,
 };
 
 /// ML-DSA-65 public key length in bytes (FIPS 204).
@@ -23,7 +33,8 @@ pub const PQ_PK_LEN: u32 = 1952;
 /// ML-DSA-65 signature length in bytes (FIPS 204).
 pub const PQ_SIG_LEN: u32 = 3309;
 
-// Keep the instance alive for ~30 days on every use (5 s ledgers).
+const DAY: u64 = 86_400;
+// Keep entries alive for ~30 days on every use (5 s ledgers).
 const TTL_THRESHOLD: u32 = 17_280 * 7;
 const TTL_EXTEND_TO: u32 = 17_280 * 30;
 
@@ -43,9 +54,64 @@ pub struct HybridSig {
     pub pq: BytesN<3309>,
 }
 
+/// Roles and timing, fixed at deployment.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Config {
+    /// May freeze the vault and veto pending changes. Cannot move funds.
+    pub guardian: Address,
+    /// May propose a new key pair, installed after `delay`.
+    pub recovery: Address,
+    /// Seconds a loosening of the policy, or a recovery, waits before it applies.
+    pub delay: u64,
+}
+
+/// Daily withdrawal limit of one asset. A raise waits in `pending` until `eta`.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Limit {
+    pub amount: i128,
+    pub pending: i128,
+    /// 0 when nothing is pending.
+    pub eta: u64,
+}
+
+/// What has left the vault on `day` (days since the Unix epoch), per asset.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Spent {
+    pub day: u64,
+    pub amount: i128,
+}
+
+/// A key pair proposed by the recovery address.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Recovery {
+    pub signers: Signers,
+    pub eta: u64,
+}
+
+/// Read-only summary of one asset's policy.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct AssetPolicy {
+    pub limit: i128,
+    pub spent_today: i128,
+    pub pending_limit: i128,
+    pub pending_eta: u64,
+}
+
 #[contracttype]
 enum DataKey {
     Signers,
+    Config,
+    Frozen,
+    Recovery,
+    Limit(Address),
+    Spent(Address),
+    /// Destination -> time from which it may receive funds.
+    Allowed(Address),
 }
 
 #[contracterror]
@@ -53,9 +119,17 @@ enum DataKey {
 #[repr(u32)]
 pub enum VaultError {
     NotInitialized = 1,
+    Frozen = 2,
+    DestinationNotAllowed = 3,
+    OverDailyLimit = 4,
+    /// The signature would authorize something other than a token transfer
+    /// or a call to the vault itself (for example an `approve`).
+    NotPermitted = 5,
+    NoRecovery = 6,
+    RecoveryNotReady = 7,
+    InvalidAmount = 8,
 }
 
-/// Emitted when the vault moves to a new key pair.
 #[contractevent(topics = ["rotated"])]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rotated {
@@ -63,27 +137,250 @@ pub struct Rotated {
     pub pq_hash: BytesN<32>,
 }
 
+#[contractevent(topics = ["limit"])]
+#[derive(Clone, Debug, PartialEq)]
+pub struct LimitSet {
+    #[topic]
+    pub asset: Address,
+    pub amount: i128,
+    /// When it applies.
+    pub eta: u64,
+}
+
+#[contractevent(topics = ["allowed"])]
+#[derive(Clone, Debug, PartialEq)]
+pub struct DestinationAllowed {
+    #[topic]
+    pub destination: Address,
+    pub eta: u64,
+}
+
+#[contractevent(topics = ["removed"])]
+#[derive(Clone, Debug, PartialEq)]
+pub struct DestinationRemoved {
+    #[topic]
+    pub destination: Address,
+}
+
+#[contractevent(topics = ["vetoed"])]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Vetoed {
+    #[topic]
+    pub target: Address,
+}
+
+#[contractevent(topics = ["frozen"])]
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrozenSet {
+    pub frozen: bool,
+}
+
+#[contractevent(topics = ["recovery"])]
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecoveryStarted {
+    pub ed: BytesN<32>,
+    pub pq_hash: BytesN<32>,
+    pub eta: u64,
+}
+
+#[contractevent(topics = ["recovery_cancelled"])]
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecoveryCancelled {}
+
 #[contract]
 pub struct Vault;
 
 #[contractimpl]
 impl Vault {
-    pub fn __constructor(env: Env, ed: BytesN<32>, pq: BytesN<1952>) {
-        set_signers(&env, &Signers { ed, pq });
+    /// The starting `limits` and `allowed` destinations apply immediately.
+    pub fn __constructor(
+        env: Env,
+        signers: Signers,
+        config: Config,
+        limits: Map<Address, i128>,
+        allowed: Vec<Address>,
+    ) {
+        set_signers(&env, &signers);
+        env.storage().instance().set(&DataKey::Config, &config);
+        for (asset, amount) in limits.iter() {
+            assert!(amount >= 0, "negative limit");
+            put(&env, &DataKey::Limit(asset), &Limit { amount, pending: 0, eta: 0 });
+        }
+        for destination in allowed.iter() {
+            put(&env, &DataKey::Allowed(destination), &0u64);
+        }
     }
+
+    // ---- Reads -------------------------------------------------------------
 
     /// The public keys currently guarding the vault.
     pub fn signers(env: Env) -> Result<Signers, VaultError> {
-        get_signers(&env)
+        env.storage()
+            .instance()
+            .get(&DataKey::Signers)
+            .ok_or(VaultError::NotInitialized)
     }
 
-    /// Replace both keys. The vault authorizes this itself, so the call has to
-    /// carry a hybrid signature from the *current* pair.
+    pub fn config(env: Env) -> Config {
+        config(&env)
+    }
+
+    pub fn frozen(env: Env) -> bool {
+        env.storage().instance().get(&DataKey::Frozen).unwrap_or(false)
+    }
+
+    /// Daily limit, today's spending and any pending raise for an asset.
+    pub fn policy(env: Env, asset: Address) -> AssetPolicy {
+        let limit = current_limit(&env, &asset);
+        let (pending_limit, pending_eta) = limit.as_ref().map_or((0, 0), |l| (l.pending, l.eta));
+        AssetPolicy {
+            limit: limit.map_or(0, |l| l.amount),
+            spent_today: spent_today(&env, &asset),
+            pending_limit,
+            pending_eta,
+        }
+    }
+
+    /// When a destination may receive funds; `None` if it is not on the list.
+    pub fn allowed_from(env: Env, destination: Address) -> Option<u64> {
+        env.storage().persistent().get(&DataKey::Allowed(destination))
+    }
+
+    pub fn recovery(env: Env) -> Option<Recovery> {
+        env.storage().instance().get(&DataKey::Recovery)
+    }
+
+    // ---- Policy: the vault authorizes these itself, so both keys sign ------
+
+    /// Lowering a limit applies now; raising it applies after `delay`.
+    pub fn set_limit(env: Env, asset: Address, amount: i128) -> Result<(), VaultError> {
+        env.current_contract_address().require_auth();
+        if amount < 0 {
+            return Err(VaultError::InvalidAmount);
+        }
+        let now = env.ledger().timestamp();
+        let current = current_limit(&env, &asset).map_or(0, |l| l.amount);
+        let (limit, eta) = if amount <= current {
+            (Limit { amount, pending: 0, eta: 0 }, now)
+        } else {
+            let eta = now + config(&env).delay;
+            (Limit { amount: current, pending: amount, eta }, eta)
+        };
+        put(&env, &DataKey::Limit(asset.clone()), &limit);
+        LimitSet { asset, amount, eta }.publish(&env);
+        Ok(())
+    }
+
+    /// A new destination can receive funds only after `delay`.
+    pub fn allow(env: Env, destination: Address) {
+        env.current_contract_address().require_auth();
+        let key = DataKey::Allowed(destination.clone());
+        if env.storage().persistent().has(&key) {
+            return;
+        }
+        let eta = env.ledger().timestamp() + config(&env).delay;
+        put(&env, &key, &eta);
+        DestinationAllowed { destination, eta }.publish(&env);
+    }
+
+    /// Removing a destination applies now.
+    pub fn disallow(env: Env, destination: Address) {
+        env.current_contract_address().require_auth();
+        env.storage()
+            .persistent()
+            .remove(&DataKey::Allowed(destination.clone()));
+        DestinationRemoved { destination }.publish(&env);
+    }
+
+    pub fn unfreeze(env: Env) {
+        env.current_contract_address().require_auth();
+        env.storage().instance().set(&DataKey::Frozen, &false);
+        FrozenSet { frozen: false }.publish(&env);
+    }
+
+    /// Replace both keys at once, signed by the current pair.
     pub fn rotate(env: Env, ed: BytesN<32>, pq: BytesN<1952>) {
         env.current_contract_address().require_auth();
-        let pq_hash = env.crypto().sha256(&pq.clone().into()).to_bytes();
+        let pq_hash = sha256(&env, &pq);
         set_signers(&env, &Signers { ed: ed.clone(), pq });
         Rotated { ed, pq_hash }.publish(&env);
+    }
+
+    /// The current keys refuse a recovery they did not ask for.
+    pub fn cancel_recovery(env: Env) -> Result<(), VaultError> {
+        env.current_contract_address().require_auth();
+        if !env.storage().instance().has(&DataKey::Recovery) {
+            return Err(VaultError::NoRecovery);
+        }
+        env.storage().instance().remove(&DataKey::Recovery);
+        RecoveryCancelled {}.publish(&env);
+        Ok(())
+    }
+
+    // ---- Guardian ----------------------------------------------------------
+
+    /// Stops every withdrawal until both keys unfreeze the vault.
+    pub fn freeze(env: Env) {
+        config(&env).guardian.require_auth();
+        env.storage().instance().set(&DataKey::Frozen, &true);
+        FrozenSet { frozen: true }.publish(&env);
+    }
+
+    /// Cancels a pending limit raise for `target` (as an asset) and a pending
+    /// destination `target` that is not active yet.
+    pub fn veto(env: Env, target: Address) {
+        config(&env).guardian.require_auth();
+        if let Some(l) = current_limit(&env, &target) {
+            if l.eta != 0 {
+                let kept = Limit { amount: l.amount, pending: 0, eta: 0 };
+                put(&env, &DataKey::Limit(target.clone()), &kept);
+            }
+        }
+        let key = DataKey::Allowed(target.clone());
+        if let Some(from) = env.storage().persistent().get::<_, u64>(&key) {
+            if from > env.ledger().timestamp() {
+                env.storage().persistent().remove(&key);
+            }
+        }
+        Vetoed { target }.publish(&env);
+    }
+
+    // ---- Recovery ----------------------------------------------------------
+
+    /// Proposes a new key pair; it can be installed after `delay`.
+    pub fn start_recovery(env: Env, signers: Signers) {
+        let config = config(&env);
+        config.recovery.require_auth();
+        let eta = env.ledger().timestamp() + config.delay;
+        RecoveryStarted {
+            ed: signers.ed.clone(),
+            pq_hash: sha256(&env, &signers.pq),
+            eta,
+        }
+        .publish(&env);
+        env.storage()
+            .instance()
+            .set(&DataKey::Recovery, &Recovery { signers, eta });
+    }
+
+    /// Anyone may install a recovery whose delay has passed.
+    pub fn finish_recovery(env: Env) -> Result<(), VaultError> {
+        let r: Recovery = env
+            .storage()
+            .instance()
+            .get(&DataKey::Recovery)
+            .ok_or(VaultError::NoRecovery)?;
+        if env.ledger().timestamp() < r.eta {
+            return Err(VaultError::RecoveryNotReady);
+        }
+        env.storage().instance().remove(&DataKey::Recovery);
+        let event = Rotated {
+            ed: r.signers.ed.clone(),
+            pq_hash: sha256(&env, &r.signers.pq),
+        };
+        set_signers(&env, &r.signers);
+        event.publish(&env);
+        Ok(())
     }
 }
 
@@ -92,24 +389,101 @@ impl CustomAccountInterface for Vault {
     type Signature = HybridSig;
     type Error = VaultError;
 
-    /// Both checks trap on a bad signature, so reaching `Ok` means the payload
-    /// was signed by the Ed25519 key *and* the ML-DSA-65 key.
+    /// Both signature checks trap on a bad signature. Then every action the
+    /// signature would authorize is checked against the policy: a `transfer`
+    /// out of the vault to an active destination within today's limit, or a
+    /// call to the vault itself (whose functions apply their own delays).
     fn __check_auth(
         env: Env,
         payload: Hash<32>,
         sig: HybridSig,
-        _contexts: Vec<Context>,
+        contexts: Vec<Context>,
     ) -> Result<(), VaultError> {
-        let signers = get_signers(&env)?;
+        let signers = Self::signers(env.clone())?;
         let msg: Bytes = payload.to_bytes().into();
         env.crypto().ed25519_verify(&signers.ed, &msg, &sig.ed);
         env.crypto()
             .ml_dsa_65_verify(&signers.pq, &msg, &sig.pq, &Bytes::new(&env));
+
+        let me = env.current_contract_address();
+        for context in contexts.iter() {
+            let Context::Contract(c) = context else {
+                return Err(VaultError::NotPermitted);
+            };
+            if c.contract == me {
+                continue;
+            }
+            if c.fn_name != symbol_short!("transfer") || c.args.len() != 3 {
+                return Err(VaultError::NotPermitted);
+            }
+            if Self::frozen(env.clone()) {
+                return Err(VaultError::Frozen);
+            }
+            let to = MuxedAddress::try_from_val(&env, &c.args.get_unchecked(1))
+                .map_err(|_| VaultError::NotPermitted)?
+                .address();
+            let amount = i128::try_from_val(&env, &c.args.get_unchecked(2))
+                .map_err(|_| VaultError::NotPermitted)?;
+            check_destination(&env, &to)?;
+            spend(&env, &c.contract, amount)?;
+        }
         env.storage()
             .instance()
             .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
         Ok(())
     }
+}
+
+fn check_destination(env: &Env, to: &Address) -> Result<(), VaultError> {
+    let key = DataKey::Allowed(to.clone());
+    match env.storage().persistent().get::<_, u64>(&key) {
+        Some(from) if from <= env.ledger().timestamp() => {
+            env.storage()
+                .persistent()
+                .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+            Ok(())
+        }
+        _ => Err(VaultError::DestinationNotAllowed),
+    }
+}
+
+/// Adds `amount` to today's spending of `asset`, refusing anything over the limit.
+fn spend(env: &Env, asset: &Address, amount: i128) -> Result<(), VaultError> {
+    if amount <= 0 {
+        return Err(VaultError::InvalidAmount);
+    }
+    let limit = current_limit(env, asset).map_or(0, |l| l.amount);
+    let total = spent_today(env, asset)
+        .checked_add(amount)
+        .ok_or(VaultError::OverDailyLimit)?;
+    if total > limit {
+        return Err(VaultError::OverDailyLimit);
+    }
+    let day = env.ledger().timestamp() / DAY;
+    put(env, &DataKey::Spent(asset.clone()), &Spent { day, amount: total });
+    Ok(())
+}
+
+fn spent_today(env: &Env, asset: &Address) -> i128 {
+    let day = env.ledger().timestamp() / DAY;
+    env.storage()
+        .persistent()
+        .get::<_, Spent>(&DataKey::Spent(asset.clone()))
+        .filter(|s| s.day == day)
+        .map_or(0, |s| s.amount)
+}
+
+/// The stored limit, with a raise whose delay has passed already applied.
+fn current_limit(env: &Env, asset: &Address) -> Option<Limit> {
+    let l: Limit = env.storage().persistent().get(&DataKey::Limit(asset.clone()))?;
+    if l.eta != 0 && env.ledger().timestamp() >= l.eta {
+        return Some(Limit { amount: l.pending, pending: 0, eta: 0 });
+    }
+    Some(l)
+}
+
+fn config(env: &Env) -> Config {
+    env.storage().instance().get(&DataKey::Config).unwrap()
 }
 
 fn set_signers(env: &Env, signers: &Signers) {
@@ -119,11 +493,15 @@ fn set_signers(env: &Env, signers: &Signers) {
         .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
-fn get_signers(env: &Env) -> Result<Signers, VaultError> {
+fn put<V: IntoVal<Env, Val>>(env: &Env, key: &DataKey, value: &V) {
+    env.storage().persistent().set(key, value);
     env.storage()
-        .instance()
-        .get(&DataKey::Signers)
-        .ok_or(VaultError::NotInitialized)
+        .persistent()
+        .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
+}
+
+fn sha256(env: &Env, pq: &BytesN<1952>) -> BytesN<32> {
+    env.crypto().sha256(&pq.clone().into()).to_bytes()
 }
 
 #[cfg(test)]
