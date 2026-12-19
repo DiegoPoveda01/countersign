@@ -1,43 +1,108 @@
 {
   "network": "testnet",
-  "generatedAt": "2026-12-19T04:26:06.473Z",
-  "vault": "CDPEQVEPBT34CU2MHQWZ4JL2ZCALAL4BAUFNTST4GJSGXNXB27RWPPD6",
+  "generatedAt": "2026-12-19T05:53:32.659Z",
+  "vault": "CAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2QQ7",
+  "deployLedger": 6327181,
+  "wasmHash": "e3795bbc1b5f416d9446603bb060392f0c420605371be728eac4cd24053e2abd",
   "signers": {
     "ed25519": "c64c5eb9db90af1f899e62be8f69b0579ca8e2c4293ca9d7d9328406aa11dd9a",
     "mlDsa65Sha256": "5d2143fa1665b09d3d2e7f1b3eaf8de9ca550cc9a77a8636673a0bedba91c14e"
   },
+  "policy": {
+    "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "dailyLimit": "50000000",
+    "delaySeconds": 86400,
+    "treasury": "GBENJM2HYQ2L7MZKQW3LNHX6EAMAHO3C33GMEHAJDSKYQMWKJ6I4R5AL",
+    "guardian": "GDT7TAYX7WWDSEC6B36OOG5O2OVAG2QMD5P5EELBSHFIA3QUYPXEL37I",
+    "recovery": "GDY4LYUDHD7RYAKPKBDCP5ICIKKGCK4HEQHX2P7UKPEVWKQMXERJF46T"
+  },
   "deposits": [
     {
       "customerId": "1001",
-      "address": "WDPEQVEPBT34CU2MHQWZ4JL2ZCALAL4BAUFNTST4GJSGXNXB27RWOAAAAAAAAAAD5H4SE",
+      "address": "WAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2AAAAAAAAAAD5GBPK",
       "amount": "50000000",
-      "hash": "2f5737d3f299d9be9af80fed9724d28bd252dad60b92d09a43c2158b9bd7e4c1"
+      "hash": "3f6b46674bab00b125f056197dd586cff6d91d2979b0f68c262ac426c10d1c9a"
     },
     {
       "customerId": "1002",
-      "address": "WDPEQVEPBT34CU2MHQWZ4JL2ZCALAL4BAUFNTST4GJSGXNXB27RWOAAAAAAAAAAD5KNBE",
+      "address": "WAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2AAAAAAAAAAD5LQ4K",
       "amount": "100000000",
-      "hash": "950f1e004211cfb2bd3c8b9bd27155209659985ac663af682ce2d0be1d06864b"
+      "hash": "93968486c01eb5fd0faf6ee14cdd8fa76a78dbf79c0bbfaf394c210fdb2c5e62"
     },
     {
       "customerId": "1003",
-      "address": "WDPEQVEPBT34CU2MHQWZ4JL2ZCALAL4BAUFNTST4GJSGXNXB27RWOAAAAAAAAAAD5O5QE",
+      "address": "WAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2AAAAAAAAAAD5PANK",
       "amount": "30000000",
-      "hash": "1afbc4111505a71b578e25887cc9e07ddf7bc48af8dec090cd3b13dc0db03c12"
+      "hash": "b58361214c1e94e574f2e32daef0c99b1f43132b344610711768c627c70d0eb2"
     }
   ],
-  "attack": {
-    "signer": "ed25519-only",
-    "rejected": true,
-    "reason": "HostError: Error(Auth, InvalidAction)"
-  },
   "withdrawal": {
-    "to": "GASDLWQE3ZXCUNFQP2EFSBTKTP276UUNKZVTXCTVQD2UYBTDXCDA7SHC",
+    "to": "GBENJM2HYQ2L7MZKQW3LNHX6EAMAHO3C33GMEHAJDSKYQMWKJ6I4R5AL",
     "amount": "20000000",
     "ok": true,
-    "hash": "2b4b205f6e0c4b61ec7523fae2ff078acc51b841781b41e92f621d0a76320a32",
-    "envelopeBytes": 4348,
-    "cpuInstructions": 4322788
+    "hash": "7feac8e7da69dea50313f23d7cfbb7f7a398273a2cdde0a7edaab1f8e7322eea",
+    "envelopeBytes": 4688,
+    "cpuInstructions": 4788027
   },
+  "actions": [
+    {
+      "name": "deploy",
+      "hash": "1028274688d646ef0ca706a0c3474d22de4cb10002d5a9faf2d39a52634d1406"
+    },
+    {
+      "name": "withdraw 2 XLM to treasury",
+      "hash": "7feac8e7da69dea50313f23d7cfbb7f7a398273a2cdde0a7edaab1f8e7322eea"
+    },
+    {
+      "name": "allow outsider (pending 24 h)",
+      "hash": "909ac7186e9fbaa2c1a6aff5556fb37b50f3814e2cda28572b7e7c922f5b64d6"
+    },
+    {
+      "name": "guardian veto",
+      "hash": "a6665cc4330035bbad5b0da377206c14eb732dcc3bb6079a4b8b95abd6e22ece"
+    },
+    {
+      "name": "guardian freeze",
+      "hash": "e1aff43abe28e6c113d43cf4314c748e172463855136cf74619e6a049cf723fe"
+    },
+    {
+      "name": "unfreeze (both keys)",
+      "hash": "e5eb8e27a7fa92d49f9bb6e13317482a410ff0fa2bac8414816e80a268e0c7b8"
+    },
+    {
+      "name": "start recovery (pending 24 h)",
+      "hash": "61b7704f0cdbe1e351480fa53d30fe6e7be1bf8716d8bae735a2897282779d5d"
+    },
+    {
+      "name": "cancel recovery (both keys)",
+      "hash": "15220fa030d8bcef9eae80cb45d14ab9306a2cb3fbc573281ffb80aefbfec702"
+    }
+  ],
+  "refusals": [
+    {
+      "name": "Ed25519 key alone",
+      "error": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "both keys, unapproved destination",
+      "error": "DestinationNotAllowed"
+    },
+    {
+      "name": "both keys, over the daily limit",
+      "error": "OverDailyLimit"
+    },
+    {
+      "name": "withdraw to a pending destination",
+      "error": "DestinationNotAllowed"
+    },
+    {
+      "name": "both keys while frozen",
+      "error": "Frozen"
+    },
+    {
+      "name": "finish recovery before the delay",
+      "error": "RecoveryNotReady"
+    }
+  ],
   "balanceAfter": "160000000"
 }

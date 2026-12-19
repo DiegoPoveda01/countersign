@@ -2,11 +2,14 @@
 //
 //   cd sdk && npm install && npm run verify
 //
-// 1. the vault contract exists and stores the published signer keys
+// 1. the vault contract exists and stores the published signer keys and policy
 // 2. every deposit address decodes to (vault, customer id) and its tx succeeded
-// 3. the hybrid withdrawal tx succeeded
+// 3. every recorded action succeeded: the hybrid withdrawal, the pending
+//    destination, the guardian's veto and freeze, the unfreeze, the recovery
+//    proposal and its cancellation
 // 4. a withdrawal signed with an Ed25519 key but no ML-DSA-65 key is refused
 //    right now, in simulation (nothing is submitted)
+// 5. per-customer balances rebuilt from chain events match the deposits
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
@@ -43,6 +46,25 @@ await check("vault stores the published Ed25519 and ML-DSA-65 keys", async () =>
   return toHex(s.ed) === evidence.signers.ed25519 && pqHash === evidence.signers.mlDsa65Sha256 && s.pq.length === 1952;
 });
 
+await check("vault enforces the published policy (daily limit, treasury, guardian, recovery, delay)", async () => {
+  const [config, policy, treasuryFrom, frozen, recovery] = await Promise.all([
+    vault.config(),
+    vault.policy(evidence.policy.asset),
+    vault.allowedFrom(evidence.policy.treasury),
+    vault.frozen(),
+    vault.recovery(),
+  ]);
+  const ok =
+    config.guardian === evidence.policy.guardian &&
+    config.recovery === evidence.policy.recovery &&
+    config.delay === evidence.policy.delaySeconds &&
+    policy.limit === BigInt(evidence.policy.dailyLimit) &&
+    treasuryFrom === 0 &&
+    !frozen &&
+    recovery === null;
+  return ok ? `${Number(policy.limit) / 1e7} XLM a day, ${config.delay / 3600} h delay` : false;
+});
+
 for (const d of evidence.deposits) {
   await check(`deposit ${d.customerId}: address belongs to the vault`, async () => {
     const p = parseDepositAddress(d.address);
@@ -51,9 +73,9 @@ for (const d of evidence.deposits) {
   await check(`deposit ${d.customerId}: tx ${d.hash.slice(0, 8)} succeeded`, () => txSucceeded(d.hash));
 }
 
-await check(`hybrid withdrawal: tx ${evidence.withdrawal.hash.slice(0, 8)} succeeded`, () =>
-  txSucceeded(evidence.withdrawal.hash),
-);
+for (const a of evidence.actions as { name: string; hash: string }[]) {
+  await check(`${a.name}: tx ${a.hash.slice(0, 8)} succeeded`, () => txSucceeded(a.hash));
+}
 
 // Simulation needs an existing source account but no signature: a public key
 // alone (here, the recorded destination) cannot sign, so nothing can be sent.
@@ -74,9 +96,8 @@ await check("vault balance", async () => `${Number(await vault.balance()) / 1e7}
 
 // Rebuild per-customer balances from the asset contract's events alone.
 await check("per-customer deposits rebuilt from chain events match the evidence", async () => {
-  const first = await (await fetch(`${HORIZON}/transactions/${evidence.deposits[0].hash}`)).json();
   const expired = "skipped: the deposits are older than the RPC's event window (about 7 days)";
-  const moves = await vault.movements(undefined, first.ledger).catch((e: Error) => {
+  const moves = await vault.movements(undefined, evidence.deployLedger).catch((e: Error) => {
     if (/startLedger/i.test(e.message)) return null;
     throw e;
   });
