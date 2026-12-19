@@ -6,3 +6,5 @@ target/
 .vercel
 .DS_Store
 *.tsbuildinfo
+
+.vercel
