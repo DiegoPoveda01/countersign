@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # start ci on the new commit
 
 concurrency: refresh-testnet
 
@@ -53,3 +54,6 @@ jobs:
           git commit -m "Testnet evidence from a fresh run"
           git pull --rebase --autostash origin main # next build touches tracked files
           git push origin HEAD:main
+      - run: gh workflow run ci.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
