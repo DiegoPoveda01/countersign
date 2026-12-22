@@ -1,0 +1,53 @@
+name: refresh-testnet
+
+# Repeats the testnet demo from a clean runner and publishes the new evidence.
+# The public RPC keeps events for about 7 days; a run just before the deadline
+# keeps the site's live balances readable while judges look. Needs no secrets:
+# the demo makes its own throwaway testnet accounts.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 12 27,28 12 *" # the 28th is a backup if the 27th fails
+
+permissions:
+  contents: write
+
+concurrency: refresh-testnet
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Same toolchain as the wasm-matches-testnet job in ci.yml.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+          targets: wasm32v1-none
+      - uses: stellar/stellar-cli@v30.0.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            sdk/package-lock.json
+            web/package-lock.json
+      - run: stellar contract build --package countersign-vault
+      - run: npm ci --prefix sdk
+      - run: npm ci --prefix web
+      - name: demo (one retry, testnet can be busy)
+        working-directory: sdk
+        run: npm run demo || (sleep 60 && npm run demo)
+      - run: node sdk/scripts/sync-readme.ts
+      # Nothing is published unless the new run verifies and the site builds.
+      - run: npm run verify --prefix sdk
+      - run: npm run build --prefix web
+      - name: commit the new evidence
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add evidence/testnet.json README.md
+          git commit -m "Testnet evidence from a fresh run"
+          git pull --rebase origin main
+          git push origin HEAD:main
