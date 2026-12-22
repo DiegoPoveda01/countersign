@@ -71,6 +71,13 @@ jobs:
           git commit -m "Testnet evidence from a fresh run"
           git pull --rebase --autostash origin main # next build touches tracked files
           git push origin HEAD:main
-      - run: gh workflow run ci.yml --ref main
+      # GitHub can take a moment to move main; without the wait, CI tests the commit before this one.
+      - run: |
+          for _ in $(seq 30); do
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$(git rev-parse HEAD)" ] && break
+            sleep 2
+          done
+          sleep 10
+          gh workflow run ci.yml --ref main
         env:
           GH_TOKEN: ${{ github.token }}
