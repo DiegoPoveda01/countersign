@@ -10,14 +10,17 @@
 //   COUNTERSIGN_PAYER_SECRET=S... countersign submit req.json
 //
 // The request file holds only public data: the call, the authorization entries
-// and the 32-byte payloads both keys sign. Each signature is checked against
-// the vault's stored public key before it is written.
+// and the 32-byte payloads both keys sign. `sign` trusts none of it: it
+// recomputes the payloads from the entries, shows the call they authorize and
+// asks before signing.
 //
 // Read-only commands: address, balances, policy. `keys` makes a new key pair
-// as two files, one per custodian.
+// as two files, one per custodian, plus the public half. `payer`, `deploy` and
+// `deposit` set up a vault of your own on testnet.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Keypair } from "@stellar/stellar-sdk";
@@ -27,6 +30,7 @@ import {
   fromHex,
   generateKeys,
   publicKeys,
+  reviewPrepared,
   tally,
   toHex,
   type PreparedCall,
@@ -36,13 +40,23 @@ const USAGE = `usage:
   countersign address  <vault> <customer-id>
   countersign balances <vault> [--from-ledger N]
   countersign policy   <vault> [--asset C...]
-  countersign keys     --ed-out ed.key.json --pq-out pq.key.json
+  countersign keys     --ed-out ed.key.json --pq-out pq.key.json [--pub-out pub.json]
+  countersign payer    --out payer.key.json      (testnet account funded by friendbot)
+  countersign deploy   --keys pub.json --guardian <C...|pub.json> --recovery <C...|pub.json>
+                       --allow G... --limit XLM [--delay-hours 24]
+  countersign deposit  <vault> <customer-id> --amount XLM
   countersign prepare  <vault> --to G... --amount XLM --payer G... [--out req.json]
-  countersign sign     <req.json> --ed <key.json> | --pq <key.json>
-  countersign submit   <req.json>        (fee payer secret in COUNTERSIGN_PAYER_SECRET)`;
+  countersign sign     <req.json> --ed <key.json> | --pq <key.json> [--yes]
+  countersign submit   <req.json>
+
+deploy, deposit and submit pay fees from --payer-key payer.key.json or from the
+secret in COUNTERSIGN_PAYER_SECRET.`;
 
 /** Request file: a prepared call plus whatever signatures have been added. */
 type Request = PreparedCall & { ed?: string[]; pq?: string[] };
+
+// A bad argument or an unreachable network is one line, not a stack trace.
+process.on("uncaughtException", (e) => fail(e.message.split("\n")[0]));
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -57,6 +71,15 @@ const { positionals, values } = parseArgs({
     "from-ledger": { type: "string" },
     "ed-out": { type: "string" },
     "pq-out": { type: "string" },
+    "pub-out": { type: "string" },
+    "payer-key": { type: "string" },
+    keys: { type: "string" },
+    guardian: { type: "string" },
+    recovery: { type: "string" },
+    allow: { type: "string" },
+    limit: { type: "string" },
+    "delay-hours": { type: "string", default: "24" },
+    yes: { type: "boolean", default: false },
   },
 });
 const [command, target, extra] = positionals;
@@ -67,7 +90,23 @@ function fail(message: string): never {
   process.exit(1);
 }
 const need = <T>(v: T | undefined, what: string): T => v ?? fail(`missing ${what}\n\n${USAGE}`);
-const readJSON = <T>(file: string): T => JSON.parse(readFileSync(file, "utf8")) as T;
+/** "2.5" -> 25000000n. Exact: no rounding, no exponents. */
+function stroops(text: string): bigint {
+  const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(text) ?? fail(`not an amount: ${text} (use up to 7 decimals, like 2.5)`);
+  const n = BigInt(m[1]) * 10_000_000n + BigInt((m[2] ?? "").padEnd(7, "0"));
+  return n > 0n ? n : fail("the amount must be more than 0");
+}
+function payerKey(): Keypair {
+  const secret = values["payer-key"]
+    ? readJSON<{ secret?: string }>(values["payer-key"]).secret
+    : process.env.COUNTERSIGN_PAYER_SECRET;
+  return Keypair.fromSecret(need(secret, "--payer-key or COUNTERSIGN_PAYER_SECRET"));
+}
+const readPublic = (file: string) => {
+  const j = readJSON<{ ed?: string; pq?: string }>(file);
+  return { ed: fromHex(need(j.ed, `ed in ${file}`)), pq: fromHex(need(j.pq, `pq in ${file}`)) };
+};
+const readJSON = <T>(file: string | URL): T => JSON.parse(readFileSync(file, "utf8")) as T;
 
 switch (command) {
   case "address": {
@@ -90,10 +129,11 @@ switch (command) {
 
   case "policy": {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
-    const [config, policy, frozen, recovery] = await Promise.all([
+    const [config, policy, frozen, unfreezeAt, recovery] = await Promise.all([
       vault.config(),
       vault.policy(values.asset),
       vault.frozen(),
+      vault.unfreezeAt(),
       vault.recovery(),
     ]);
     console.log(`daily limit     ${xlm(policy.limit)} (spent today ${xlm(policy.spentToday)})`);
@@ -103,7 +143,8 @@ switch (command) {
     console.log(`delay           ${config.delay / 3600} h for new destinations, raised limits and recovery`);
     console.log(`guardian        ${config.guardian} (can freeze and veto, cannot move funds)`);
     console.log(`recovery        ${config.recovery}`);
-    console.log(`frozen          ${frozen}`);
+    const opens = unfreezeAt ? `, opens ${new Date(unfreezeAt * 1000).toISOString()}` : "";
+    console.log(`frozen          ${frozen}${frozen ? opens : ""}`);
     console.log(
       `recovery state  ${recovery ? `new keys proposed, usable from ${new Date(recovery.eta * 1000).toISOString()}` : "none"}`,
     );
@@ -117,17 +158,79 @@ switch (command) {
     const pqOut = need(values["pq-out"], "--pq-out");
     writeFileSync(edOut, JSON.stringify({ edSeed: toHex(keys.edSeed) }) + "\n", { mode: 0o600, flag: "wx" });
     writeFileSync(pqOut, JSON.stringify({ pqSeed: toHex(keys.pqSeed) }) + "\n", { mode: 0o600, flag: "wx" });
+    if (values["pub-out"]) {
+      writeFileSync(values["pub-out"], JSON.stringify({ ed: toHex(pub.ed), pq: toHex(pub.pq) }) + "\n", { flag: "wx" });
+    }
     console.log(`wrote ${edOut} and ${pqOut}: give each to a different custodian`);
     console.log(`ed25519 public key  ${toHex(pub.ed)}`);
     console.log(`ml-dsa-65 key sha256 ${sha256(pub.pq)}`);
     break;
   }
 
+  case "payer": {
+    const out = need(values.out, "--out");
+    const kp = Keypair.random();
+    writeFileSync(out, JSON.stringify({ secret: kp.secret() }) + "\n", { mode: 0o600, flag: "wx" });
+    const res = await fetch(`https://friendbot.stellar.org/?addr=${kp.publicKey()}`);
+    if (!res.ok) fail(`friendbot answered ${res.status}; delete ${out} and try again`);
+    console.log(`funded  ${kp.publicKey()}\nwrote ${out} (testnet only)`);
+    break;
+  }
+
+  case "deploy": {
+    const signers = readPublic(need(values.keys, "--keys"));
+    const guardian = need(values.guardian, "--guardian");
+    const recovery = need(values.recovery, "--recovery");
+    const allowed = [need(values.allow, "--allow")];
+    const limit = stroops(need(values.limit, "--limit"));
+    const delay = Math.round(Number(values["delay-hours"]) * 3600);
+    if (!(delay > 0 && delay <= 30 * 86_400)) fail("--delay-hours must be more than 0 and at most 720");
+    const feePayer = payerKey();
+    // The WASM the recorded testnet run uploaded.
+    const run = readJSON<{ wasmHash: string; roleWasmHash: string }>(new URL("../../evidence/testnet.json", import.meta.url));
+    // A pub.json becomes a role account that needs both of its keys to sign.
+    const role = async (name: string, v: string) => {
+      if (!v.endsWith(".json")) return v;
+      const { contract } = await Vault.deployRole({ wasmHash: fromHex(run.roleWasmHash), signers: readPublic(v), feePayer });
+      console.log(`${name.padEnd(9)} ${contract}`);
+      return contract;
+    };
+    const { vault, hash } = await Vault.deploy({
+      wasmHash: fromHex(run.wasmHash),
+      signers,
+      guardian: await role("guardian", guardian),
+      recovery: await role("recovery", recovery),
+      delay,
+      limits: { [Vault.connect({ contractId: "" }).nativeAsset]: limit },
+      allowed,
+      feePayer,
+    });
+    console.log(`vault     ${vault.contractId}\nhttps://stellar.expert/explorer/testnet/tx/${hash}`);
+    break;
+  }
+
+  case "deposit": {
+    const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    const customerId = BigInt(need(extra, "<customer-id>"));
+    const amount = stroops(need(values.amount, "--amount"));
+    const hash = await vault.deposit({ customerId, amount, from: payerKey() });
+    console.log(`deposited  ${xlm(amount)} for customer ${customerId}\nhttps://stellar.expert/explorer/testnet/tx/${hash}`);
+    break;
+  }
+
   case "prepare": {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
-    const amount = BigInt(Math.round(Number(need(values.amount, "--amount")) * 1e7));
+    const amount = stroops(need(values.amount, "--amount"));
+    const to = need(values.to, "--to");
+    // The vault decides when the signed call arrives; these only save the
+    // custodians from signing something it would refuse today.
+    const [frozen, from, policy] = await Promise.all([vault.frozen(), vault.allowedFrom(to), vault.policy(values.asset)]);
+    if (frozen) console.error("warning: the vault is frozen and refuses withdrawals");
+    if (from === null) console.error("warning: this destination is not approved");
+    else if (from * 1000 > Date.now()) console.error(`warning: approved only from ${new Date(from * 1000).toISOString()}`);
+    if (amount + policy.spentToday > policy.limit) console.error("warning: over today's limit");
     const req = await vault.prepareWithdrawal({
-      to: need(values.to, "--to"),
+      to,
       amount,
       feePayer: need(values.payer, "--payer"),
       asset: values.asset,
@@ -144,18 +247,38 @@ switch (command) {
     const file = need(target, "<req.json>");
     const req = readJSON<Request>(file);
     const vault = Vault.connect({ contractId: req.vault, networkPassphrase: req.network });
-    const stored = await vault.signers();
+    const review = await reviewPrepared(req);
+    const [stored, latest] = await Promise.all([vault.signers(), vault.server.getLatestLedger()]);
+    const minutes = Math.round(((review.validUntil - latest.sequence) * 5) / 60);
+    if (minutes <= 0) fail("this request has expired: run prepare again");
+    console.log(`vault    ${review.vault}\nnetwork  ${req.network}`);
+    if (review.transfer) {
+      const native = review.contract === vault.nativeAsset;
+      console.log(`sends    ${native ? xlm(review.transfer.amount) : `${review.transfer.amount} units of asset ${review.contract}`}`);
+      console.log(`to       ${review.transfer.to}`);
+    } else {
+      console.log(`calls    ${review.method} on ${review.contract}`);
+      for (const a of review.args) console.log(`         ${a instanceof Uint8Array ? toHex(a) : String(a)}`);
+    }
+    console.log(`valid    about ${minutes} more minutes`);
+    if (!values.yes) {
+      if (!process.stdin.isTTY) fail("not signed: check the call above and pass --yes to sign it");
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      const answer = await rl.question("Sign this? [y/N] ");
+      rl.close();
+      if (!/^y(es)?$/i.test(answer.trim())) fail("not signed");
+    }
     if (values.ed) {
       const seed = fromHex(need(readJSON<{ edSeed?: string }>(values.ed).edSeed, "edSeed in key file"));
       const kp = Keypair.fromRawEd25519Seed(Buffer.from(seed));
       if (toHex(kp.rawPublicKey()) !== toHex(stored.ed)) fail("this Ed25519 key is not the vault's");
-      req.ed = req.payloads.map((p) => toHex(kp.sign(Buffer.from(fromHex(p)))));
+      req.ed = review.payloads.map((p) => toHex(kp.sign(Buffer.from(p))));
       console.log(`signed ${req.ed.length} payload(s) with Ed25519`);
     } else if (values.pq) {
       const seed = fromHex(need(readJSON<{ pqSeed?: string }>(values.pq).pqSeed, "pqSeed in key file"));
       const { publicKey, secretKey } = ml_dsa65.keygen(seed);
       if (toHex(publicKey) !== toHex(stored.pq)) fail("this ML-DSA-65 key is not the vault's");
-      req.pq = req.payloads.map((p) => toHex(ml_dsa65.sign(fromHex(p), secretKey)));
+      req.pq = review.payloads.map((p) => toHex(ml_dsa65.sign(p, secretKey)));
       console.log(`signed ${req.pq.length} payload(s) with ML-DSA-65`);
     } else {
       fail(`pass --ed or --pq\n\n${USAGE}`);
@@ -167,7 +290,7 @@ switch (command) {
   case "submit": {
     const req = readJSON<Request>(need(target, "<req.json>"));
     if (!req.ed || !req.pq) fail(`missing the ${req.ed ? "ML-DSA-65" : "Ed25519"} signature: run sign first`);
-    const payer = Keypair.fromSecret(need(process.env.COUNTERSIGN_PAYER_SECRET, "COUNTERSIGN_PAYER_SECRET"));
+    const payer = payerKey();
     const vault = Vault.connect({ contractId: req.vault, networkPassphrase: req.network });
     const sigs = req.payloads.map((_, i) => ({ ed: fromHex(req.ed![i]), pq: fromHex(req.pq![i]) }));
     const r = await vault.submitPrepared(req, sigs, payer);
