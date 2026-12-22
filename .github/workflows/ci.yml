@@ -48,7 +48,6 @@ jobs:
       - run: npm test
       - name: verify published testnet evidence
         run: npm run verify
-        continue-on-error: true # the public testnet can be reset or rate-limit CI
 
   web:
     runs-on: ubuntu-latest

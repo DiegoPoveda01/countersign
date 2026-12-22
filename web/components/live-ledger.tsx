@@ -6,14 +6,14 @@ import { MAX_CUSTOMER_ID, depositAddress } from "@/lib/strkey";
 
 // Per-customer balances rebuilt in the browser from the native asset
 // contract's transfer events: deposits carry `to_muxed_id` (CAP-84).
-// No backend, no database: one JSON-RPC call to a public testnet node.
+// No backend, no database: JSON-RPC calls to a public testnet node.
 
 type Row = { credited: bigint; lastTx: string };
 type Book = { customers: Map<string, Row>; untagged: bigint; withdrawn: bigint; seen: Set<string> };
-type Status = "loading" | "live" | "expired" | "offline";
+type Status = "loading" | "live" | "expired" | "busy" | "offline";
 
 type JsonVal = { i128?: string; u64?: string; address?: string; symbol?: string; map?: { key: JsonVal; val: JsonVal }[] };
-type RpcEvent = { id: string; txHash: string; topicJson: JsonVal[]; valueJson: JsonVal };
+type RpcEvent = { id: string; ledger: number; txHash: string; topicJson: JsonVal[]; valueJson: JsonVal };
 type RpcPage = { events: RpcEvent[]; cursor: string; latestLedger: number };
 
 const VAULT_TOPIC = "AAAAEgAAAAEQ26NO5bn0YRP/4Jf7zKx1e3oo45nSenalRtuuwZF7jQ=="; // ScVal of VAULT_ID
@@ -21,17 +21,35 @@ const FILTERS = [
   { type: "contract", contractIds: [NATIVE_SAC], topics: [["*", "*", VAULT_TOPIC, "**"], ["*", VAULT_TOPIC, "*", "**"]] },
 ];
 
-async function getEvents(from: { startLedger: number } | { cursor: string }): Promise<RpcPage> {
-  const pagination = "cursor" in from ? { cursor: from.cursor, limit: 200 } : { limit: 200 };
-  const params = { ...("startLedger" in from ? from : {}), filters: FILTERS, pagination, xdrFormat: "json" };
+async function rpcCall<T>(method: string, params?: object): Promise<T> {
   const res = await fetch(RPC_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getEvents", params }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
   const body = await res.json();
   if (body.error) throw new Error(body.error.message);
   return body.result;
+}
+
+async function getEvents(startLedger: number, endLedger: number): Promise<RpcPage> {
+  const params = { startLedger, endLedger, filters: FILTERS, pagination: { limit: 200 }, xdrFormat: "json" };
+  return rpcCall<RpcPage>("getEvents", params);
+}
+
+// Public RPC refuses one request over a long range of the busy native asset
+// contract, so read short ranges, a few at a time.
+const SPAN = 2_000;
+const PARALLEL = 6;
+
+async function eventsIn(from: number, to: number): Promise<RpcPage> {
+  const all: RpcEvent[] = [];
+  for (let start = from; ; ) {
+    const page = await getEvents(start, to);
+    all.push(...page.events);
+    if (page.events.length < 200) return { ...page, events: all };
+    start = page.events[page.events.length - 1].ledger; // duplicates are skipped by id
+  }
 }
 
 function apply(book: Book, e: RpcEvent) {
@@ -53,8 +71,6 @@ function apply(book: Book, e: RpcEvent) {
   }
 }
 
-const scannedTo = (cursor: string) => Number(BigInt(cursor.split("-")[0]) >> 32n);
-
 // The recorded run, shown until (or instead of) the live read.
 function recordedBook(): Book {
   const customers = new Map<string, Row>();
@@ -73,7 +89,7 @@ export function LiveLedger() {
   const [status, setStatus] = useState<Status>("loading");
   const [ledger, setLedger] = useState<number | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
-  const cursor = useRef<string | null>(null);
+  const next = useRef(START_LEDGER); // first ledger not read yet
   const live = useRef<Book>({ customers: new Map(), untagged: 0n, withdrawn: 0n, seen: new Set() });
 
   useEffect(() => {
@@ -83,13 +99,15 @@ export function LiveLedger() {
       try {
         const before = new Set(live.current.customers.keys());
         const counts = new Map([...live.current.customers].map(([k, r]) => [k, r.credited]));
-        for (;;) {
-          const page = await getEvents(cursor.current ? { cursor: cursor.current } : { startLedger: START_LEDGER });
-          page.events.forEach((e) => apply(live.current, e));
-          cursor.current = page.cursor;
-          setLedger(page.latestLedger);
-          if (page.events.length < 200 && scannedTo(page.cursor) >= page.latestLedger) break;
+        const latest = (await rpcCall<{ sequence: number }>("getLatestLedger")).sequence;
+        while (next.current <= latest) {
+          const starts: number[] = [];
+          for (let i = 0; i < PARALLEL && next.current + i * SPAN <= latest; i++) starts.push(next.current + i * SPAN);
+          const pages = await Promise.all(starts.map((from) => eventsIn(from, Math.min(from + SPAN, latest + 1))));
           if (stop) return;
+          pages.forEach((p) => p.events.forEach((e) => apply(live.current, e)));
+          next.current = Math.min(starts[starts.length - 1] + SPAN, latest + 1);
+          setLedger(Math.min(next.current, latest));
         }
         if (stop) return;
         if (before.size) {
@@ -104,7 +122,8 @@ export function LiveLedger() {
           setStatus("expired");
           return; // events left the public node's window: keep the recorded run
         }
-        setStatus((s) => (s === "live" ? s : "offline"));
+        const busy = /processing limit/i.test((e as Error).message);
+        setStatus((s) => (s === "live" ? s : busy ? "busy" : "offline"));
       }
       timer = setTimeout(poll, 12_000);
     };
@@ -193,6 +212,7 @@ function StatusChip({ status, ledger }: { status: Status; ledger: number | null 
   const text = {
     loading: "reading testnet…",
     expired: "recorded run: public RPC keeps 7 days of events",
+    busy: "recorded run: public RPC busy, retrying",
     offline: "recorded run: testnet RPC unreachable",
   }[status];
   return <span className="text-xs text-faint">{text}</span>;

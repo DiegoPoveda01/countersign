@@ -186,25 +186,40 @@ export class Vault {
     const filters: rpc.Server.GetEventsRequest["filters"] = [
       { type: "contract", contractIds: [asset], topics: [["*", "*", vault, "**"], ["*", vault, "*", "**"]] },
     ];
+    // Ask for short ledger ranges, a few at a time: public RPC refuses a
+    // request that has to scan a long range of a busy asset contract.
+    const ranges: number[] = [];
+    for (let from = startLedger ?? Math.max(1, latest - EVENT_WINDOW); from <= latest; from += SCAN_SPAN) ranges.push(from);
+    const found: rpc.Api.EventResponse[][] = [];
+    for (let i = 0; i < ranges.length; i += SCAN_PARALLEL) {
+      found.push(...(await Promise.all(ranges.slice(i, i + SCAN_PARALLEL).map((from) => this.eventsIn(from, from + SCAN_SPAN, filters)))));
+    }
     const out: Movement[] = [];
-    let page = await retryBusy(() =>
-      this.server.getEvents({ startLedger: startLedger ?? Math.max(1, latest - EVENT_WINDOW), filters, limit: 200 }),
-    );
-    for (;;) {
-      for (const e of page.events) {
-        const m = toMovement(this.contractId, {
-          topic: e.topic.map((t) => scValToNative(t)),
-          value: scValToNative(e.value),
-          txHash: e.txHash,
-          ledger: e.ledger,
-        });
-        if (m) out.push(m);
-      }
-      // Each request scans a bounded range of ledgers; the cursor says where it stopped.
-      const scannedTo = Number(BigInt(page.cursor.split("-")[0]) >> 32n);
-      if (page.events.length < 200 && scannedTo >= page.latestLedger) return out;
-      const cursor = page.cursor;
-      page = await retryBusy(() => this.server.getEvents({ cursor, filters, limit: 200 }));
+    for (const e of found.flat()) {
+      const m = toMovement(this.contractId, {
+        topic: e.topic.map((t) => scValToNative(t)),
+        value: scValToNative(e.value),
+        txHash: e.txHash,
+        ledger: e.ledger,
+      });
+      if (m) out.push(m);
+    }
+    return out;
+  }
+
+  private async eventsIn(
+    startLedger: number,
+    endLedger: number,
+    filters: rpc.Server.GetEventsRequest["filters"],
+  ): Promise<rpc.Api.EventResponse[]> {
+    const out = new Map<string, rpc.Api.EventResponse>();
+    for (let from = startLedger; ; ) {
+      const page = await retryBusy(() => this.server.getEvents({ startLedger: from, endLedger, filters, limit: 200 }));
+      const before = out.size;
+      for (const e of page.events) out.set(e.id, e);
+      // A full page: read the rest of the range from the last ledger seen.
+      if (page.events.length < 200 || out.size === before) return [...out.values()];
+      from = page.events[page.events.length - 1].ledger;
     }
   }
 
@@ -516,6 +531,9 @@ async function retryBusy<T>(call: () => Promise<T>, attempts = 5): Promise<T> {
 
 // A little under the seven days of events public testnet RPC keeps.
 const EVENT_WINDOW = 120_000;
+// Ledgers per getEvents request (about 2.8 hours).
+const SCAN_SPAN = 2_000;
+const SCAN_PARALLEL = 6;
 
 // Read-only simulation needs a source account but never loads or checks it.
 const NULL_ACCOUNT = StrKey.encodeEd25519PublicKey(new Uint8Array(32));

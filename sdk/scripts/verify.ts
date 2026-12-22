@@ -97,11 +97,13 @@ await check("vault balance", async () => `${Number(await vault.balance()) / 1e7}
 // Rebuild per-customer balances from the asset contract's events alone.
 await check("per-customer deposits rebuilt from chain events match the evidence", async () => {
   const expired = "skipped: the deposits are older than the RPC's event window (about 7 days)";
-  const moves = await vault.movements(undefined, evidence.deployLedger).catch((e: Error) => {
-    if (/startLedger/i.test(e.message)) return null;
+  const busy = "skipped: the public RPC refused the event scan (processing limit); run again later";
+  const moves = await vault.movements(undefined, evidence.deployLedger).catch((e: { message?: string }) => {
+    if (/startLedger/i.test(e.message ?? "")) return expired;
+    if (/processing limit/i.test(e.message ?? "")) return busy;
     throw e;
   });
-  if (!moves) return expired;
+  if (typeof moves === "string") return moves;
   const t = tally(moves);
   const xlm = (stroops: bigint) => Number(stroops) / 1e7;
   const allMatch = evidence.deposits.every(
