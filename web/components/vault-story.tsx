@@ -359,7 +359,7 @@ const STEPS = [
   {
     rail: "Stolen key",
     title: "Someone has the Ed25519 key.",
-    body: "Every Ed25519 signature on the ledger is public. Assume a quantum computer has recovered the custodian’s key from one of them. The attacker turns the first dial.",
+    body: "The custodian’s public key is on the ledger. Assume a quantum computer has recovered the Ed25519 private key from it. The attacker turns the first dial.",
     status: <span className="text-red">rejected: Error(Auth, InvalidAction). Nothing moved.</span>,
   },
   {
