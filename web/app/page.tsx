@@ -34,7 +34,7 @@ export default function Home() {
       <PageProgress />
       <header className="fixed inset-x-0 top-0 z-20 border-b border-line bg-ink/85 backdrop-blur-sm">
         <div className={`${wrap} flex items-center justify-between gap-4 py-4`}>
-          <a href="#" className="flex items-center gap-2.5">
+          <a href="#top" aria-label="Countersign, top of page" className="flex items-center gap-2.5">
             <Logo />
             <span className="text-[17px] font-semibold tracking-[-0.02em]">Countersign</span>
           </a>
@@ -319,15 +319,24 @@ export default function Home() {
               <p className={lead}>
                 Every account&apos;s public key is already on the ledger. The day a quantum computer can turn one into a
                 private key, a wallet guarded only by Ed25519 is open, and moving an omnibus wallet takes a custodian
-                months. Countersign keeps Ed25519 as well, in case the new scheme is the one that breaks.
+                months. NIST marks signatures like Ed25519 deprecated after 2030 and disallowed after 2035. Countersign
+                keeps Ed25519 as well, in case the new scheme is the one that breaks.
+              </p>
+              <p className={`${lead} mt-4`}>
+                Stellar plans post-quantum signers for ordinary accounts (
+                <a href="https://stellar.org/quantum-readiness" target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
+                  quantum readiness
+                </a>
+                ). That protects the keys. Countersign works now, and adds what a signer does not: a policy the chain
+                enforces, and a deposit address per customer without an account per customer.
               </p>
             </Reveal>
             <Reveal delay={0.1}>
               <div className="mt-10 overflow-x-auto">
-                <table className="w-full min-w-[760px] border-collapse font-mono text-[13px]">
+                <table className="w-full min-w-[900px] border-collapse font-mono text-[13px]">
                   <thead>
                     <tr className="text-left text-xs text-faint">
-                      {["", "Stellar multisig", "MPC wallet", "ML-DSA key alone", "Countersign"].map((h) => (
+                      {["", "Stellar multisig", "MPC wallet", "ML-DSA key alone", "Post-quantum account signer", "Countersign"].map((h) => (
                         <th key={h} className={`border-b border-line-2 py-2.5 pr-3 font-medium ${h === "Countersign" ? "text-accent" : ""}`}>
                           {h}
                         </th>
@@ -351,7 +360,8 @@ export default function Home() {
               <p className="mt-4 max-w-[760px] font-mono text-xs leading-relaxed text-faint">
                 Countersign figures are fees charged on mainnet: {MAINNET.costs.withdrawal} XLM a withdrawal, a{" "}
                 {MAINNET.costs.deploy} XLM deploy, and a {MAINNET.costs.upload} XLM code upload paid once per network.
-                Refused withdrawals fail in simulation and cost nothing.
+                Refused withdrawals fail in simulation and cost nothing. The account that pays the fee still signs with
+                Ed25519; it can pay fees but never move the vault&apos;s funds.
               </p>
             </Reveal>
           </div>
@@ -384,7 +394,21 @@ export default function Home() {
                 className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}
               />
               <Reveal delay={0.15}>
-                <p className={lead}>Free on testnet. Real funds on mainnet wait for an audit.</p>
+                <ul className="mt-6 max-w-[560px] space-y-3 text-[15px] leading-relaxed text-muted">
+                  <li>
+                    <span className="text-text">Pilot beside the hot wallet.</span> One vault, your treasury as the only
+                    destination, a small daily limit.
+                  </li>
+                  <li>
+                    <span className="text-text">Keep your key setup.</span> Ed25519 stays where it is; the ML-DSA key goes
+                    to a second signing service run by other people.
+                  </li>
+                  <li>
+                    <span className="text-text">Any Stellar asset.</span> USDC and the rest through their asset contracts,
+                    each with its own limit. About {MAINNET.costs.withdrawal} XLM a withdrawal.
+                  </li>
+                </ul>
+                <p className="mt-6 font-mono text-xs text-faint">Free on testnet. Real funds on mainnet wait for an audit.</p>
                 <div className="mt-8 flex flex-wrap gap-3">
                   <a href="https://github.com/DiegoPoveda01/countersign" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-medium text-ink">
                     Read the code
@@ -418,11 +442,13 @@ export default function Home() {
 }
 
 const COMPARE = [
-  ["A quantum computer derives the Ed25519 key", "no, funds move", "no, it signs Ed25519 too", "yes, still safe", "yes, still safe"],
-  ["A flaw is found in ML-DSA", "yes, not used", "yes, not used", "no, funds move", "yes, Ed25519 still needed"],
-  ["One stolen key", "yes, below the threshold", "yes, one share", "no, funds move", "yes, both keys needed"],
-  ["Allowlist, daily limit, 24 h delay", "no, thresholds only", "off chain, in the vendor's servers", "no", "yes, in the contract"],
-  ["Fee per withdrawal", "0.00001 XLM", "0.00001 XLM plus the vendor", "a contract like this one", `${MAINNET.costs.withdrawal} XLM`],
+  ["A quantum computer derives the Ed25519 key", "no, funds move", "no, the chain still checks Ed25519", "yes, still safe", "yes, once live", "yes, still safe"],
+  ["A flaw is found in ML-DSA", "yes, not used", "yes, not used", "no, funds move", "yes, if it also requires Ed25519", "yes, Ed25519 still needed"],
+  ["One stolen key", "yes, below the threshold", "yes, one share", "no, funds move", "yes, below the threshold", "yes, both keys needed"],
+  ["Allowlist, daily limit, 24 h delay", "no, thresholds only", "off chain, set by the vendor", "no", "no, thresholds only", "yes, in the contract"],
+  ["A deposit address per customer", "an account each, or memos", "an account each, or memos", "an account each, or memos", "an account each, or memos", "yes, muxed, one contract"],
+  ["Available", "today", "today", "a contract like this one", "planned, Q1 2027", "today, testnet and mainnet"],
+  ["Fee per withdrawal", "0.00001 XLM", "0.00001 XLM plus the vendor", "a contract like this one", "to be announced", `${MAINNET.costs.withdrawal} XLM`],
 ] as const;
 
 function Td({ children, className = "" }: { children: React.ReactNode; className?: string }) {
