@@ -22,6 +22,25 @@ jobs:
       - run: stellar contract build --package countersign-vault
       - run: ls -l target/wasm32v1-none/release/countersign_vault.wasm
 
+  wasm-matches-testnet:
+    # Rebuilds the contract with the toolchain it was deployed from and checks
+    # the bytes match the WASM the testnet vault runs (wasmHash in the evidence).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+          targets: wasm32v1-none
+      - uses: stellar/stellar-cli@v30.0.1
+      - run: stellar contract build --package countersign-vault
+      - run: |
+          built=$(sha256sum target/wasm32v1-none/release/countersign_vault.wasm | cut -d' ' -f1)
+          deployed=$(jq -r .wasmHash evidence/testnet.json)
+          echo "built    $built"
+          echo "deployed $deployed"
+          test "$built" = "$deployed"
+
   contract-windows:
     # Judges clone on Windows too; Git there converts line endings by default.
     runs-on: windows-latest
