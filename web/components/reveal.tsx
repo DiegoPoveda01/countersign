@@ -28,47 +28,6 @@ export function Reveal({
   );
 }
 
-/** A heading whose words rise out of their own line, one after another. */
-export function Words({ text, className, as = "h2" }: { text: string; className?: string; as?: "h2" | "h3" }) {
-  const Tag = as === "h2" ? motion.h2 : motion.h3;
-  return (
-    <Tag
-      className={className}
-      initial="hidden"
-      whileInView="shown"
-      viewport={VIEW}
-      transition={{ staggerChildren: 0.045 }}
-      aria-label={text}
-    >
-      {text.split(" ").map((w, i) => (
-        <span key={i} aria-hidden="true" className="inline-block overflow-hidden pb-[0.1em] align-bottom">
-          <motion.span
-            className="inline-block"
-            variants={{ hidden: { y: "110%" }, shown: { y: 0 } }}
-            transition={{ duration: 0.9, ease: EASE }}
-          >
-            {w}
-          </motion.span>
-          {"\u00a0"}
-        </span>
-      ))}
-    </Tag>
-  );
-}
-
-/** Section label: blue index, mono name. */
-export function Eyebrow({ n, children }: { n: string; children: React.ReactNode }) {
-  return (
-    <Reveal>
-      <p className="mb-5 flex items-center gap-3 font-mono text-[12px] tracking-[0.08em] text-faint uppercase">
-        <span className="text-accent">{n}</span>
-        <span className="h-px w-8 bg-line-2" />
-        {children}
-      </p>
-    </Reveal>
-  );
-}
-
 /** Thin blue bar at the top of the window that tracks how far down the page you are. */
 export function PageProgress() {
   const { scrollYProgress } = useScroll();

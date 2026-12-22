@@ -1,10 +1,11 @@
+import { Fragment } from "react";
 import { BuiltOn } from "@/components/built-on";
 import { LedgerField } from "@/components/ledger-field";
 import { LiveLedger } from "@/components/live-ledger";
 import { LivePolicy } from "@/components/live-policy";
 import { SandboxLauncher } from "@/components/sandbox-launcher";
-import { Eyebrow, PageProgress, Reveal, Words } from "@/components/reveal";
-import { AddressArt, DepositArt, LockingDoor, ReleaseArt, Replay, RowIn, Seal, SizeBars } from "@/components/section-art";
+import { PageProgress, Reveal } from "@/components/reveal";
+import { AddressArt, DepositArt, LockingDoor, ReleaseArt, Replay, Seal, SizeBars } from "@/components/section-art";
 import { SmoothScroll } from "@/components/smooth-scroll";
 import { VaultStory } from "@/components/vault-story";
 import {
@@ -41,15 +42,15 @@ export default function Home() {
           <nav className="hidden gap-7 text-sm text-muted md:flex">
             <a href="#sandbox">Try it</a>
             <a href="#how">How it works</a>
-            <a href="#policy">Policy</a>
             <a href="#integrate">Integrate</a>
+            <a href="#policy">Policy</a>
             <a href="#evidence">Evidence</a>
           </nav>
           <div className="flex items-center gap-4">
             <a href="https://github.com/DiegoPoveda01/countersign" target="_blank" rel="noreferrer" className="py-1 text-sm text-muted">
               GitHub
             </a>
-            <span className="hidden rounded-md border border-[#1F3A2C] px-2 py-1 font-mono text-xs text-green sm:inline">testnet + mainnet</span>
+            <span className="hidden rounded-md border border-[#1F3A2C] px-2 py-1 font-mono text-xs text-green sm:inline">testnet, v1 on mainnet</span>
           </div>
         </div>
       </header>
@@ -61,12 +62,12 @@ export default function Home() {
         <section id="sandbox" className="border-b border-line">
           <div className={`${wrap} grid gap-12 [&>*]:min-w-0 py-28 lg:grid-cols-[1fr_1.2fr]`}>
             <div>
-              <Eyebrow n="01">Try it</Eyebrow>
-              <Words text="Break it yourself." className={h2} />
+              <h2 className={h2}>Break it yourself.</h2>
               <Reveal delay={0.15}>
                 <p className={lead}>
                   Make a vault of your own on testnet, then play the thief. Your keys are generated in this tab and never
-                  leave it. Every result is a real transaction or a real refusal from the contract.
+                  leave it. What passes is a real testnet transaction. What is refused was simulated against your vault by the
+                  public RPC and never submitted; open it to read the answer.
                 </p>
               </Reveal>
             </div>
@@ -78,12 +79,12 @@ export default function Home() {
 
         <section id="how" className="border-b border-line">
           <div className={`${wrap} py-28`}>
-            <Eyebrow n="02">How it works</Eyebrow>
-            <Words text="How a coin gets in, and how it gets out." className={h2} />
+            <h2 className={h2}>How a coin gets in, and how it gets out.</h2>
             <Reveal delay={0.15}>
               <p className={lead}>
                 Exchanges keep customer funds in one omnibus wallet. Countersign makes that wallet quantum‑safe without
-                changing how deposits arrive.
+                changing how deposits arrive. The wallet that sends has to accept W… addresses; for one that does not yet,
+                receive at an M… address and sweep into the vault.
               </p>
             </Reveal>
             <ol className="mt-14 grid border-t border-line-2 md:grid-cols-3">
@@ -108,7 +109,7 @@ export default function Home() {
 
             <div className="mt-24 grid gap-10 [&>*]:min-w-0 lg:grid-cols-[1fr_1.4fr]">
               <div>
-                <Words as="h3" text="The price of the second key" className="text-2xl font-semibold tracking-[-0.02em]" />
+                <h3 className="text-2xl font-semibold tracking-[-0.02em]">The price of the second key</h3>
                 <Reveal delay={0.1}>
                   <p className="mt-2.5 max-w-[380px] text-[15px] leading-relaxed text-muted">
                     A post‑quantum signature is fifty times larger than Ed25519. Protocol 30 verifies it on chain anyway,
@@ -124,8 +125,7 @@ export default function Home() {
         <section id="integrate" className="border-b border-line">
           <div className={`${wrap} grid gap-12 [&>*]:min-w-0 py-28 lg:grid-cols-[1fr_1.3fr]`}>
             <div className="min-w-0">
-              <Eyebrow n="03">Integrate</Eyebrow>
-              <Words text="Two signatures, one call." className={h2} />
+              <h2 className={h2}>Two signatures, one call.</h2>
               <Reveal delay={0.15}>
                 <p className={lead}>The SDK builds the authorization, signs it with both keys and submits the transaction.</p>
                 <p className="mt-7 inline-flex rounded-lg border border-line-2 bg-ink/70 px-3.5 py-2.5 font-mono text-[13px] text-soft">
@@ -172,8 +172,7 @@ export default function Home() {
         <section id="policy" className="border-b border-line">
           <div className={`${wrap} grid gap-12 [&>*]:min-w-0 py-28 lg:grid-cols-[1fr_1.3fr]`}>
             <div>
-              <Eyebrow n="04">Policy</Eyebrow>
-              <Words text="Both keys are not enough on their own." className={h2} />
+              <h2 className={h2}>Both keys are not enough on their own.</h2>
               <Reveal delay={0.15}>
                 <p className={lead}>
                   A stolen pair of keys still meets the contract&apos;s rules. Money only goes to approved destinations,
@@ -206,17 +205,19 @@ export default function Home() {
           <div className={`${wrap} py-28`}>
             <div className="flex flex-wrap items-end justify-between gap-8">
               <div>
-                <Eyebrow n="05">Evidence</Eyebrow>
-                <Words text="Don’t trust the page. Check the ledger." className={h2} />
+                <h2 className={h2}>Don’t trust the page. Check the ledger.</h2>
                 <Reveal delay={0.15}>
-                  <p className={lead}>Each hash below opens on stellar.expert.</p>
+                  <p className={lead}>
+                    Each hash below opens on stellar.expert. A refusal has none: the public RPC simulated the call and it
+                    was never submitted.
+                  </p>
                 </Reveal>
               </div>
               <Seal />
             </div>
-            <div className="mt-10 overflow-x-auto">
-              <table className="w-full min-w-[680px] border-collapse font-mono text-[13px]">
-                <thead>
+            <div className="mt-10">
+              <table className="w-full border-collapse max-md:block font-mono text-[13px]">
+                <thead className="max-md:hidden">
                   <tr className="text-left text-xs text-faint">
                     {["What happened", "Amount", "Result", "Transaction"].map((h) => (
                       <th key={h} className="border-b border-line-2 py-2.5 pr-3 font-medium">
@@ -225,48 +226,48 @@ export default function Home() {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="text-soft">
-                  {DEPOSITS.map((d, i) => (
-                    <RowIn key={d.hash} i={i}>
+                <tbody className="text-soft max-md:block">
+                  {DEPOSITS.map((d) => (
+                    <Row key={d.hash}>
                       <Td>Deposit, customer {d.customer}</Td>
                       <Td>{d.amount} XLM</Td>
                       <Td className="text-accent">credited by to_muxed_id</Td>
                       <Td>
                         <TxLink hash={d.hash} />
                       </Td>
-                    </RowIn>
+                    </Row>
                   ))}
-                  <RowIn i={2}>
+                  <Row>
                     <Td>Withdrawal, Ed25519 only</Td>
                     <Td>{HYBRID_WITHDRAWAL.amount} XLM</Td>
                     <Td className="text-red">rejected, InvalidAction</Td>
-                    <Td className="text-faint">failed in simulation</Td>
-                  </RowIn>
-                  <RowIn i={3}>
+                    <Td className="text-faint">simulated, not sent</Td>
+                  </Row>
+                  <Row>
                     <Td>Withdrawal, both keys</Td>
                     <Td>{HYBRID_WITHDRAWAL.amount} XLM</Td>
                     <Td className="text-green">released</Td>
                     <Td>
                       <TxLink hash={HYBRID_WITHDRAWAL.hash} />
                     </Td>
-                  </RowIn>
-                  {REFUSALS.map((r, i) => (
-                    <RowIn key={r.what} i={4 + i}>
+                  </Row>
+                  {REFUSALS.map((r) => (
+                    <Row key={r.what}>
                       <Td>{r.what}</Td>
-                      <Td>{r.amount ? `${r.amount} XLM` : ""}</Td>
+                      <Td>{r.amount ? `${r.amount} XLM` : null}</Td>
                       <Td className="text-red">rejected, {r.error}</Td>
-                      <Td className="text-faint">failed in simulation</Td>
-                    </RowIn>
+                      <Td className="text-faint">simulated, not sent</Td>
+                    </Row>
                   ))}
-                  {ACTIONS.map((a, i) => (
-                    <RowIn key={a.hash} i={9 + i}>
+                  {ACTIONS.map((a) => (
+                    <Row key={a.hash}>
                       <Td>{a.what}</Td>
                       <Td>{null}</Td>
                       <Td className={a.tone === "green" ? "text-green" : "text-accent"}>{a.result}</Td>
                       <Td>
                         <TxLink hash={a.hash} />
                       </Td>
-                    </RowIn>
+                    </Row>
                   ))}
                 </tbody>
               </table>
@@ -279,24 +280,24 @@ export default function Home() {
             </p>
             <div className="mt-20 grid gap-10 [&>*]:min-w-0 lg:grid-cols-[1fr_1.6fr]">
               <div>
-                <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-text">Also on mainnet, with real XLM.</h3>
+                <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-text">Version 1 on mainnet, with real XLM and USDC.</h3>
                 <p className="mt-4 max-w-[420px] text-[15px] leading-relaxed text-muted">
-                  The first version of the contract, before the freeze locks, in a smaller run. Each refusal is set up so the token transfer itself would succeed:
+                  The first version of the contract, before the freeze locks and the hybrid guardian, in a smaller run. Each refusal is set up so the token transfer itself would succeed:
                   the destination exists and the vault holds enough. Only the policy says no.
                 </p>
                 <p className="mt-4 max-w-[420px] font-mono text-xs leading-relaxed text-faint">
                   Fees paid: WASM upload {MAINNET.costs.upload} XLM (once), deploy {MAINNET.costs.deploy} XLM, a hybrid
-                  withdrawal about {MAINNET.costs.withdrawal} XLM.
+                  withdrawal {MAINNET.costs.withdrawal} XLM.
                 </p>
               </div>
-              <Reveal delay={0.1}>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[560px] border-collapse font-mono text-[13px]">
-                    <tbody className="text-soft">
+              <div>
+                <div>
+                  <table className="w-full border-collapse max-md:block font-mono text-[13px]">
+                    <tbody className="text-soft max-md:block">
                       {MAINNET.rows.map((r, i) => (
-                        <tr key={i}>
+                        <Row key={i}>
                           <Td>{r.what}</Td>
-                          <Td className="whitespace-nowrap">{"amount" in r ? `${r.amount} XLM` : ""}</Td>
+                          <Td className="whitespace-nowrap">{"amount" in r ? r.amount : null}</Td>
                           <Td className={r.tone === "green" ? "text-green" : r.tone === "red" ? "text-red" : "text-accent"}>{r.result}</Td>
                           <Td className="whitespace-nowrap text-faint">
                             {"hash" in r ? (
@@ -304,10 +305,10 @@ export default function Home() {
                                 {short(r.hash)}
                               </a>
                             ) : (
-                              "failed in simulation"
+                              "simulated, not sent"
                             )}
                           </Td>
-                        </tr>
+                        </Row>
                       ))}
                     </tbody>
                   </table>
@@ -318,7 +319,7 @@ export default function Home() {
                     {MAINNET.vault}
                   </a>
                 </p>
-              </Reveal>
+              </div>
             </div>
             <div className="mt-20 grid gap-10 [&>*]:min-w-0 lg:grid-cols-[1fr_1.6fr]">
               <div>
@@ -337,8 +338,7 @@ export default function Home() {
 
         <section id="compare" className="border-b border-line">
           <div className={`${wrap} py-28`}>
-            <Eyebrow n="06">Compared</Eyebrow>
-            <Words text="Why not wait?" className={h2} />
+            <h2 className={h2}>Why not wait?</h2>
             <Reveal delay={0.15}>
               <p className={lead}>
                 Every account&apos;s public key is already on the ledger. The day a quantum computer can turn one into a
@@ -350,16 +350,17 @@ export default function Home() {
                 <a href="https://stellar.org/quantum-readiness" target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
                   quantum readiness
                 </a>
-                ). That protects the keys. It does not help once the keys are stolen. Countersign works now, and its limits,
-                allowlist and delays still hold when every key is in the wrong hands.
+                ), and lists Crossmint, Utila and Volta Circuit as supporting post-quantum signatures already. Those protect
+                the keys. Countersign starts from the day the keys are lost: its limits, allowlist and delays still hold when
+                both are in the wrong hands.
               </p>
             </Reveal>
-            <Reveal delay={0.1}>
-              <div className="mt-10 overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse font-mono text-[13px]">
+            <div>
+              <div className="mt-10 max-lg:hidden">
+                <table className="w-full border-collapse font-mono text-[13px]">
                   <thead>
                     <tr className="text-left text-xs text-faint">
-                      {["", "Stellar multisig", "MPC wallet", "ML-DSA key alone", "Post-quantum account signer", "Countersign"].map((h) => (
+                      {["", ...OPTIONS].map((h) => (
                         <th key={h} className={`border-b border-line-2 py-2.5 pr-3 font-medium ${h === "Countersign" ? "text-accent" : ""}`}>
                           {h}
                         </th>
@@ -371,7 +372,7 @@ export default function Home() {
                       <tr key={what}>
                         <Td className="text-muted">{what}</Td>
                         {cells.map((c, i) => (
-                          <Td key={i} className={c.startsWith("yes") ? "text-green" : c.startsWith("no") ? "text-red" : ""}>
+                          <Td key={i} className={verdict(c)}>
                             {c}
                           </Td>
                         ))}
@@ -380,24 +381,35 @@ export default function Home() {
                   </tbody>
                 </table>
               </div>
+              <div className="mt-10 border-t border-line-2 lg:hidden">
+                {COMPARE.map(([what, ...cells]) => (
+                  <div key={what} className="border-b border-line-2 py-5">
+                    <h3 className="text-[15px] font-medium">{what}</h3>
+                    <dl className="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 gap-y-2 font-mono text-[13px] text-soft">
+                      {OPTIONS.map((o, i) => (
+                        <Fragment key={o}>
+                          <dt className={o === "Countersign" ? "text-accent" : "text-faint"}>{o}</dt>
+                          <dd className={verdict(cells[i])}>{cells[i]}</dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  </div>
+                ))}
+              </div>
               <p className="mt-4 max-w-[760px] font-mono text-xs leading-relaxed text-faint">
                 Countersign figures are fees charged on mainnet: {MAINNET.costs.withdrawal} XLM a withdrawal, a{" "}
                 {MAINNET.costs.deploy} XLM deploy, and a {MAINNET.costs.upload} XLM code upload paid once per network.
                 Refused withdrawals fail in simulation and cost nothing. The account that pays the fee still signs with
                 Ed25519; it can pay fees but never move the vault&apos;s funds.
               </p>
-            </Reveal>
+            </div>
           </div>
         </section>
 
         <section>
           <div className={`${wrap} grid items-center gap-12 [&>*]:min-w-0 py-32 lg:grid-cols-[1.2fr_1fr]`}>
             <div>
-              <Eyebrow n="07">Next</Eyebrow>
-              <Words
-                text="Move the omnibus wallet before the quantum computer arrives."
-                className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}
-              />
+              <h2 className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}>Move the omnibus wallet before the quantum computer arrives.</h2>
               <Reveal delay={0.15}>
                 <ul className="mt-6 max-w-[560px] space-y-3 text-[15px] leading-relaxed text-muted">
                   <li>
@@ -410,10 +422,10 @@ export default function Home() {
                   </li>
                   <li>
                     <span className="text-text">Any Stellar asset.</span> USDC and the rest through their asset contracts,
-                    each with its own limit. About {MAINNET.costs.withdrawal} XLM a withdrawal.
+                    each with its own limit. {MAINNET.costs.withdrawal} XLM a withdrawal.
                   </li>
                 </ul>
-                <p className="mt-6 font-mono text-xs text-faint">Free on testnet. Real funds on mainnet wait for an audit.</p>
+                <p className="mt-6 font-mono text-xs text-faint">Free on testnet. On mainnet, small amounts only until there is an audit.</p>
                 <div className="mt-8 flex flex-wrap gap-3">
                   <a href="https://github.com/DiegoPoveda01/countersign" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-medium text-ink">
                     Read the code
@@ -429,35 +441,37 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="relative overflow-hidden border-t border-line">
-        <p
-          aria-hidden="true"
-          className="pointer-events-none mx-auto max-w-[1180px] px-6 pt-14 text-center text-[clamp(64px,15vw,210px)] leading-[0.8] font-semibold tracking-[-0.06em] text-transparent select-none [-webkit-text-stroke:1px_#282a2e] [mask-image:linear-gradient(to_bottom,black_40%,transparent)] md:px-8"
-        >
-          Countersign
-        </p>
+      <footer className="border-t border-line">
         <div className={`${wrap} flex flex-wrap justify-between gap-x-8 gap-y-4 py-7 font-mono text-xs text-faint`}>
           <span>Countersign, built for Stellar Hacks: Full Orbit (2026). MIT licence.</span>
           <span>Runs on Soroban, Protocol 30 (CAP‑84, CAP‑87).</span>
-          <span>Testnet and a small mainnet vault. Not audited.</span>
+          <span>Testnet, and a small version 1 vault on mainnet. Not audited.</span>
         </div>
       </footer>
     </>
   );
 }
 
+const OPTIONS = ["Countersign", "Stellar multisig", "MPC wallet", "ML-DSA key alone", "Post-quantum signer on a Stellar account"];
 const COMPARE = [
-  ["A quantum computer derives the Ed25519 key", "no, funds move", "only if it signs with ML-DSA too", "yes, still safe", "yes, once live", "yes, still safe"],
-  ["A flaw is found in ML-DSA", "yes, not used", "yes, not used", "no, funds move", "yes, if it also requires Ed25519", "yes, Ed25519 still needed"],
-  ["One stolen key", "yes, below the threshold", "yes, one share", "no, funds move", "yes, below the threshold", "yes, both keys needed"],
-  ["Allowlist, daily limit, 24 h delay", "no, thresholds only", "off chain, set by the vendor", "no", "no, thresholds only", "yes, in the contract"],
-  ["A deposit address per customer", "yes, M… addresses", "yes, M… addresses", "only if it uses CAP-84", "yes, M… addresses", "yes, W… addresses (CAP-84)"],
-  ["Available", "today", "today", "a contract like this one", "planned, Q1 2027", "today, testnet and mainnet"],
-  ["Fee per withdrawal", "0.00001 XLM", "0.00001 XLM plus the vendor", "a contract like this one", "to be announced", `${MAINNET.costs.withdrawal} XLM`],
+  ["A quantum computer derives the Ed25519 key", "yes, still safe", "no, funds move", "only if it signs with ML-DSA too", "yes, still safe", "yes, once live"],
+  ["A flaw is found in ML-DSA", "yes, Ed25519 still needed", "yes, not used", "yes, not used", "no, funds move", "yes, if it also requires Ed25519"],
+  ["One stolen key", "yes, both keys needed", "yes, below the threshold", "yes, one share", "no, funds move", "yes, below the threshold"],
+  ["Allowlist, daily limit, 24 h delay", "yes, in the contract", "no, thresholds only", "off chain, set by the vendor", "no", "no, thresholds only"],
+  ["A deposit address per customer", "yes, W… addresses (CAP-84)", "yes, M… addresses", "yes, M… addresses", "only if it uses CAP-84", "yes, M… addresses"],
+  ["Available", "testnet today, version 1 on mainnet, not audited", "today", "today", "a contract like this one", "planned, Q1 2027"],
+  ["Fee per withdrawal", `${MAINNET.costs.withdrawal} XLM`, "0.00001 XLM", "0.00001 XLM plus the vendor", "a contract like this one", "to be announced"],
 ] as const;
 
+const verdict = (c: string) => (c.startsWith("yes") ? "text-green" : c.startsWith("no") ? "text-red" : "");
+
+/** A table row; on phones, two lines: what and amount, then result and transaction. */
+function Row({ children }: { children: React.ReactNode }) {
+  return <tr className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-4 max-md:gap-y-1.5 max-md:border-b max-md:border-line max-md:py-3.5 max-md:[&>td:nth-child(even)]:text-right">{children}</tr>;
+}
+
 function Td({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <td className={`border-b border-line py-3 pr-3 ${className}`}>{children}</td>;
+  return <td className={`md:border-b md:border-line md:py-3 md:pr-3 ${className}`}>{children}</td>;
 }
 
 function TxLink({ hash }: { hash: string }) {

@@ -62,7 +62,7 @@ export function LedgerField() {
           const k = i * rows + ((((j + shift) % rows) + rows) % rows);
           const x = i * COL_W + 12;
           const y = j * ROW_H - off;
-          let alpha = 0.075;
+          let alpha = 0.05;
           let rgb = "198,202,211";
           for (const g of glows) {
             if (g.k !== k) continue;
@@ -87,8 +87,6 @@ export function LedgerField() {
         glows.push({ k, t, rgb: Math.random() < 0.8 ? "77,142,255" : "61,214,140" });
       }
       glows = glows.filter((g) => t - g.t < GLOW_MS);
-      // a few hashes change every frame so the field never sits still
-      for (let n = 0; n < 2; n++) cells[(Math.random() * cells.length) | 0] = hash();
       draw(t);
     };
 

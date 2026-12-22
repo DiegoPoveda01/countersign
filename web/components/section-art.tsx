@@ -7,9 +7,9 @@ import { DEPOSITS, HYBRID_WITHDRAWAL, VAULT_ID, short } from "@/lib/evidence";
 const EASE = [0.16, 1, 0.3, 1] as const;
 const ACCENT = "#4D8EFF";
 const GREEN = "#3DD68C";
-const STEEL = "#383A3E";
+const STEEL = "#565A62";
 const LINE = "#232529";
-const FAINT = "#767A82";
+const FAINT = "#8C919B";
 
 function useSeen<T extends Element>() {
   const ref = useRef<T>(null);
@@ -325,20 +325,6 @@ export function Seal() {
         <path d="M90 116h20" stroke={ACCENT} strokeWidth="2" strokeLinecap="round" />
       </svg>
     </div>
-  );
-}
-
-/** Evidence row that slides in after the one above it. */
-export function RowIn({ i, children }: { i: number; children: React.ReactNode }) {
-  return (
-    <motion.tr
-      initial={{ opacity: 0, x: -12 }}
-      whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: true, margin: "0px 0px -10% 0px" }}
-      transition={{ duration: 0.7, delay: i * 0.12, ease: EASE }}
-    >
-      {children}
-    </motion.tr>
   );
 }
 

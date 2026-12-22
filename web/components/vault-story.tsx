@@ -23,7 +23,7 @@ import { HYBRID_WITHDRAWAL, short, txUrl } from "@/lib/evidence";
 */
 
 const C = 320; // centre of the 640x640 drawing
-const STEEL = "#383A3E";
+const STEEL = "#565A62";
 const ACCENT = "#4D8EFF";
 const GREEN = "#3DD68C";
 const RED = "#FF5A55";
@@ -71,13 +71,13 @@ export function VaultStory() {
   return (
     <section ref={ref} className="relative h-[420vh] border-b border-line">
       <div className="sticky top-0 flex h-svh items-center overflow-hidden">
-        <div className="mx-auto grid w-full max-w-[1180px] items-center gap-6 px-6 pt-16 md:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:pt-0">
+        <div className="mx-auto grid w-full max-w-[1180px] items-center gap-3 sm:gap-6 px-6 pt-16 md:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:pt-0">
           <StepText step={step} />
           <Progress p={p} />
 
           {/* the vault */}
           <div
-            className="relative order-first mx-auto aspect-square w-full max-w-[min(560px,52svh)] lg:order-none lg:max-w-[560px]"
+            className="relative order-first mx-auto aspect-square w-full max-w-[min(560px,34svh)] lg:order-none lg:max-w-[560px]"
             style={{ perspective: 1400 }}
           >
             <Blueprint p={p} reduce={reduce} />
@@ -100,7 +100,7 @@ export function VaultStory() {
                   style={{
                     transform: `translateZ(${-(i + 1) * 3.5}px)`,
                     background: i === 8 ? "#0D0F13" : `rgb(${38 - i * 2},${39 - i * 2},${36 - i * 2})`,
-                    boxShadow: "inset 0 0 0 1px #383A3E",
+                    boxShadow: "inset 0 0 0 1px #565A62",
                   }}
                 />
               ))}
@@ -114,23 +114,23 @@ export function VaultStory() {
                       width={40}
                       height={18}
                       rx={2}
-                      fill="#24262A"
+                      fill="#2F333A"
                       stroke={STEEL}
                       style={{ x: boltX }}
                     />
                   </g>
                 ))}
 
-                <circle cx={C} cy={C} r={250} fill="#191B1F" />
-                <motion.circle cx={C} cy={C} r={250} fill="none" stroke="#46494F" strokeWidth={1.5} {...draw(reduce)} />
-                <motion.circle cx={C} cy={C} r={232} fill="none" stroke="#2C2E32" {...draw(reduce, 0.15)} />
-                <circle cx={C} cy={C} r={214} fill="#121418" />
-                <motion.circle cx={C} cy={C} r={214} fill="none" stroke="#282A2E" {...draw(reduce, 0.25)} />
-                <motion.circle cx={C} cy={C} r={150} fill="none" stroke="#1D1F23" strokeDasharray="2 6" {...draw(reduce, 0.35)} />
+                <circle cx={C} cy={C} r={250} fill="#22252B" />
+                <motion.circle cx={C} cy={C} r={250} fill="none" stroke="#70757E" strokeWidth={1.5} {...draw(reduce)} />
+                <motion.circle cx={C} cy={C} r={232} fill="none" stroke="#43474E" {...draw(reduce, 0.15)} />
+                <circle cx={C} cy={C} r={214} fill="#191C22" />
+                <motion.circle cx={C} cy={C} r={214} fill="none" stroke="#3A3E45" {...draw(reduce, 0.25)} />
+                <motion.circle cx={C} cy={C} r={150} fill="none" stroke="#292D34" strokeDasharray="2 6" {...draw(reduce, 0.35)} />
 
                 {/* hinge knuckles on the door edge */}
-                <rect x={62} y={226} width={16} height={44} rx={3} fill="#24262A" stroke={STEEL} />
-                <rect x={62} y={370} width={16} height={44} rx={3} fill="#24262A" stroke={STEEL} />
+                <rect x={62} y={226} width={16} height={44} rx={3} fill="#2F333A" stroke={STEEL} />
+                <rect x={62} y={370} width={16} height={44} rx={3} fill="#2F333A" stroke={STEEL} />
 
                 <Dial cx={232} cy={290} turn={edTurn} color={edColor} label="ed25519">
                   {Array.from({ length: 50 }, (_, i) => {
@@ -143,13 +143,13 @@ export function VaultStory() {
                         y1={290 - Math.cos(a) * r1}
                         x2={232 + Math.sin(a) * 50}
                         y2={290 - Math.cos(a) * 50}
-                        stroke="#56595F"
+                        stroke="#868B95"
                         strokeWidth={i % 5 === 0 ? 1.4 : 0.8}
                       />
                     );
                   })}
-                  <circle cx={232} cy={290} r={14} fill="#1D1F23" stroke="#46494F" />
-                  <rect x={229.5} y={250} width={5} height={26} rx={2} fill="#46494F" />
+                  <circle cx={232} cy={290} r={14} fill="#292D34" stroke="#70757E" />
+                  <rect x={229.5} y={250} width={5} height={26} rx={2} fill="#70757E" />
                 </Dial>
 
                 <Dial cx={408} cy={290} turn={mlTurn} color={mlColor} label="ml‑dsa‑65">
@@ -158,7 +158,7 @@ export function VaultStory() {
                       <circle key={i} cx={x} cy={y} r={2.1} fill={GREEN} />
                     ))}
                   </motion.g>
-                  <circle cx={408} cy={290} r={9} fill="#1D1F23" stroke="#46494F" />
+                  <circle cx={408} cy={290} r={9} fill="#292D34" stroke="#70757E" />
                 </Dial>
 
                 {/* handwheel */}
@@ -170,12 +170,12 @@ export function VaultStory() {
                     const y = 450 - Math.cos(r) * 46;
                     return (
                       <g key={a}>
-                        <line x1={C} y1={450} x2={x} y2={y} stroke="#46494F" strokeWidth={6} strokeLinecap="round" />
-                        <circle cx={x} cy={y} r={7} fill="#24262A" stroke="#56595F" />
+                        <line x1={C} y1={450} x2={x} y2={y} stroke="#70757E" strokeWidth={6} strokeLinecap="round" />
+                        <circle cx={x} cy={y} r={7} fill="#2F333A" stroke="#868B95" />
                       </g>
                     );
                   })}
-                  <circle cx={C} cy={450} r={13} fill="#24262A" stroke="#56595F" />
+                  <circle cx={C} cy={450} r={13} fill="#2F333A" stroke="#868B95" />
                 </motion.g>
 
                 {/* rejected stamp, only during the attack */}
@@ -216,7 +216,7 @@ function Dial({
 }) {
   return (
     <g>
-      <circle cx={cx} cy={cy} r={60} fill="#16181C" />
+      <circle cx={cx} cy={cy} r={60} fill="#1E2127" />
       <motion.circle cx={cx} cy={cy} r={60} fill="none" strokeWidth={1.6} style={{ stroke: color }} />
       {/* fixed index mark */}
       <motion.path d={`M${cx - 6} ${cy - 72} h12 l-6 9 Z`} style={{ fill: color }} />
@@ -225,7 +225,7 @@ function Dial({
         <circle cx={cx} cy={cy} r={52} fill="none" />
         {children}
       </motion.g>
-      <text x={cx} y={cy + 86} textAnchor="middle" fill="#767A82" fontFamily="var(--font-geist-mono)" fontSize={13}>
+      <text x={cx} y={cy + 86} textAnchor="middle" fill="#C6CAD3" fontFamily="var(--font-geist-mono)" fontSize={16}>
         {label}
       </text>
     </g>
@@ -286,9 +286,9 @@ function Interior({ open }: { open: MotionValue<number> }) {
           const fresh = b.id === 1003;
           return (
             <g key={b.id}>
-              <rect x={b.x} y={b.y} width={80} height={46} rx={3} fill="#101216" stroke="#24262A" />
-              <line x1={b.x + 30} y1={b.y + 31} x2={b.x + 50} y2={b.y + 31} stroke="#303236" strokeWidth={2} strokeLinecap="round" />
-              <text x={b.x + 8} y={b.y + 17} fill="#46494F" fontFamily="var(--font-geist-mono)" fontSize={11}>
+              <rect x={b.x} y={b.y} width={80} height={46} rx={3} fill="#101216" stroke="#2F333A" />
+              <line x1={b.x + 30} y1={b.y + 31} x2={b.x + 50} y2={b.y + 31} stroke="#454951" strokeWidth={2} strokeLinecap="round" />
+              <text x={b.x + 8} y={b.y + 17} fill="#70757E" fontFamily="var(--font-geist-mono)" fontSize={11}>
                 {b.id}
               </text>
               {(credited || fresh) && (
@@ -325,16 +325,16 @@ function Interior({ open }: { open: MotionValue<number> }) {
         fillRule="evenodd"
         d={`M36 24h568a12 12 0 0 1 12 12v568a12 12 0 0 1-12 12H36a12 12 0 0 1-12-12V36a12 12 0 0 1 12-12Z M${C - 258} ${C}a258 258 0 1 0 516 0a258 258 0 1 0-516 0Z`}
         fill="#131519"
-        stroke="#282A2E"
+        stroke="#3A3E45"
       />
-      <circle cx={C} cy={C} r={258} fill="none" stroke="#303236" strokeWidth={2} />
+      <circle cx={C} cy={C} r={258} fill="none" stroke="#454951" strokeWidth={2} />
       {[
         [48, 48],
         [592, 48],
         [48, 592],
         [592, 592],
       ].map(([x, y]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={y} r={4} fill="#1F2125" stroke="#383A3E" />
+        <circle key={`${x}-${y}`} cx={x} cy={y} r={4} fill="#1F2125" stroke="#565A62" />
       ))}
       {/* hinge pins on the frame */}
       <rect x={34} y={222} width={30} height={52} rx={4} fill="#1B1D21" stroke={STEEL} />
@@ -389,19 +389,20 @@ const STEPS = [
 function StepText({ step }: { step: number }) {
   return (
     <div className="relative grid min-h-[300px] lg:min-h-[420px]">
-      {/* step 0: the hero */}
+      {/* step 0: the hero. One text leaves before the next arrives, so they never overlap. */}
       <div
-        className={`col-start-1 row-start-1 self-center transition-opacity duration-300 ${step === 0 ? "opacity-100" : "pointer-events-none opacity-0"}`}
-        aria-hidden={step !== 0}
+        className={`col-start-1 row-start-1 self-center transition-opacity duration-150 ${step === 0 ? "delay-150" : "opacity-0"}`}
+        inert={step !== 0}
       >
         <h1 className="text-[clamp(38px,min(5.6vw,8.6svh),76px)] leading-[0.98] font-semibold tracking-[-0.045em]">
           <span className="block">Steal both keys.</span> You still <br className="hidden lg:block" />can’t rob it.
         </h1>
-        <p className="mt-6 max-w-[540px] text-[17px] leading-relaxed text-muted lg:text-[19px]">
-          Quantum‑safe custody on Stellar. Every withdrawal needs an Ed25519 and an ML‑DSA‑65 signature. Even with both, coins
-          only go to approved addresses, up to a daily limit, and a new address waits 24 hours for the guardian’s veto.
+        <p className="mt-4 max-w-[540px] text-[15px] leading-relaxed text-muted sm:mt-6 sm:text-[17px] lg:text-[19px]">
+          A quantum‑safe vault for exchanges and custodians on Stellar. Every withdrawal needs an Ed25519 and an
+          ML‑DSA‑65 signature. Even with both, coins only go to approved addresses, up to a daily limit, and a new
+          address waits 24 hours for the guardian’s veto.
         </p>
-        <div className="mt-8 flex flex-wrap gap-3">
+        <div className="mt-6 flex flex-wrap gap-3 sm:mt-8">
           <a href="#sandbox" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-medium text-ink">
             Try to rob one
           </a>
@@ -409,7 +410,7 @@ function StepText({ step }: { step: number }) {
             Check it on the ledger
           </a>
         </div>
-        <p className="mt-10 font-mono text-[13px] text-faint">Scroll to try the door.</p>
+        <p className="mt-10 hidden font-mono text-[13px] text-faint sm:block">Scroll to try the door.</p>
       </div>
 
       {STEPS.slice(1).map((s, i) => {
@@ -417,8 +418,8 @@ function StepText({ step }: { step: number }) {
         return (
           <div
             key={n}
-            className={`col-start-1 row-start-1 self-center transition-opacity duration-300 ${step === n ? "opacity-100" : "pointer-events-none opacity-0"}`}
-            aria-hidden={step !== n}
+            className={`col-start-1 row-start-1 self-center transition-opacity duration-150 ${step === n ? "delay-150" : "opacity-0"}`}
+            inert={step !== n}
           >
             <ol className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-[12px]">
               {STEPS.slice(1).map((r, j) => (
@@ -512,7 +513,7 @@ function Ring({
       cy={C}
       r={r}
       fill="none"
-      stroke="#24262A"
+      stroke="#2F333A"
       strokeDasharray={dash}
       transform={`rotate(-90 ${C} ${C})`}
       style={dash || reduce ? { opacity: reduce ? 1 : len } : { pathLength: len }}
@@ -527,13 +528,13 @@ function ScrollLine({ p, reduce, d, from, to }: { p: MotionValue<number>; reduce
 
 function Tick({ p, at, ...line }: { p: MotionValue<number>; at: number; x1: number; y1: number; x2: number; y2: number }) {
   const o = useTransform(p, [at, at + 0.01], [0, 1]);
-  return <motion.line {...line} stroke="#303236" style={{ opacity: o }} />;
+  return <motion.line {...line} stroke="#454951" style={{ opacity: o }} />;
 }
 
 function Label({ p, at, x, y, text }: { p: MotionValue<number>; at: number; x: number; y: number; text: string }) {
   const o = useTransform(p, [at, at + 0.03], [0, 1]);
   return (
-    <motion.text x={x} y={y} fill="#46494F" fontFamily="var(--font-geist-mono)" fontSize={16} style={{ opacity: o }}>
+    <motion.text x={x} y={y} fill="#70757E" fontFamily="var(--font-geist-mono)" fontSize={16} style={{ opacity: o }}>
       {text}
     </motion.text>
   );
