@@ -1,23 +1,23 @@
 // Testnet run of sdk/scripts/demo.ts (22 Dec 2026), copied from evidence/testnet.json.
 // `npm run verify` in sdk/ re-checks every value against the network.
 export const NETWORK = "testnet";
-export const VAULT_ID = "CCKZB2HGZBP4GPWC4BNMI5G4UHVJC6LERDRABOOZ4IY5UHFPSH3EP63K";
+export const VAULT_ID = "CADGHSXHVM5P6NCFPKVWS2UDKHTG3C2DUW2WXN2A4A5DM2EWH6RXTNX2";
 // The vault WASM already uploaded to testnet; the sandbox deploys new vaults from it.
-export const WASM_HASH = "ef5f7c800c21533fb3ae866f2b7f2f51821c2d0bb08df1546f1e1eb3b6d77b48";
+export const WASM_HASH = "1eaf66c0a8678c6b8fe37cc7181beddc56adf1754ea4a8ab0e52168f2be0db0a";
 
 export const txUrl = (hash: string) => `https://stellar.expert/explorer/${NETWORK}/tx/${hash}`;
 export const contractUrl = (id: string) => `https://stellar.expert/explorer/${NETWORK}/contract/${id}`;
 export const short = (s: string) => `${s.slice(0, 8)}…${s.slice(-4)}`;
 
 export const DEPOSITS = [
-  { customer: 1001, amount: "5.0000000", hash: "a9c57981bbe5a7c879fc99e82372509af11763e764e23c7c607664a0bc858782" },
-  { customer: 1002, amount: "10.0000000", hash: "74cd0486e666c2f72c95331b14c12c7f0e5b96b70806795136e14c8cea49cfe2" },
-  { customer: 1003, amount: "3.0000000", hash: "cb0eded0930662d6ec26168ab4e571885bf2e88406762f150cc938f190dd4d79" },
+  { customer: 1001, amount: "5.0000000", hash: "3a96a9e942f6413bca74078a94d5ef33f9f44de4d7166012d8942025872d7814" },
+  { customer: 1002, amount: "10.0000000", hash: "dbc88f1d303c85fc99be6d16fd212af4c603cab89933679d07a5fdbaab10e6cc" },
+  { customer: 1003, amount: "3.0000000", hash: "4becb320c32b76af29c9e7f223c3d93ef37a3ee708cfece2ecca1a18f74f5a1c" },
 ];
 
 export const HYBRID_WITHDRAWAL = {
   amount: "2.0000000",
-  hash: "83087db1f7b7429e8bfbec95e16ecc584c08d20c20870efd636dc6f9c3bd9eb7",
+  hash: "1543adf9648c107682ecd16d6e14dc81acd2afcf80e593cd72c044f84b95f4bf",
 };
 
 // Policy set at deploy: 5 XLM a day, only the treasury, 24 h before any loosening applies.
@@ -31,12 +31,12 @@ export const POLICY = {
 
 // What the policy walkthrough did on chain, in order.
 export const ACTIONS = [
-  { what: "Allow a new destination", result: "pending 24 h", tone: "accent", hash: "64a82bbeda35265455b3b40cca8715ac8f9641fe9002782fb7085dfebb14e762" },
-  { what: "Guardian vetoes it", result: "removed", tone: "accent", hash: "6e9013be596fbe1a597e64dcda24ace96a9079c892cf19ef880859d6e5983505" },
-  { what: "Guardian freezes the vault", result: "frozen", tone: "accent", hash: "ce756eeeaf031bcf0e776e1f82f4178111acae37b97043ca766ec10313960b63" },
-  { what: "Recovery address proposes new keys", result: "pending 24 h", tone: "accent", hash: "d97be58565715ba4522769c8f725c77684a45530cb84f17247d1b0c2e17e611d" },
-  { what: "Guardian vetoes the recovery", result: "cancelled", tone: "accent", hash: "e127c749d538c03a9707d0ba4b10ae7473796bf2e4c2b00dee94685cadb74620" },
-  { what: "Both keys ask to unfreeze", result: "open after 24 h", tone: "green", hash: "a1028669e9b6d348779f525d12c9cb16769203b64666b2066ac1972a47de5af4" },
+  { what: "Allow a new destination", result: "pending 24 h", tone: "accent", hash: "72db2de7565b5c7882a02e99fbe230ae4d194de2bf388124bede40c090d2639f" },
+  { what: "Guardian vetoes it", result: "removed", tone: "accent", hash: "b4c4084fd91efa6f228265cbfd00cdb31537817afb582e64fa6dc4b9accd50ff" },
+  { what: "Guardian freezes the vault", result: "frozen", tone: "accent", hash: "3a050935431974c3d047360dd893853ec1a39614a235ec156b13f1449ad2e6d9" },
+  { what: "Recovery address proposes new keys", result: "pending 24 h", tone: "accent", hash: "15611a28e6665ee9ed5f5885e1a5b557012a7dc879ad1ce733e400f98e29fc78" },
+  { what: "Guardian vetoes the recovery", result: "cancelled", tone: "accent", hash: "7cf6b2036ecb797350776d8a721768322cee217f11640ed6b13c9a04c19d0588" },
+  { what: "Both keys ask to unfreeze", result: "open after 24 h", tone: "green", hash: "6979f05eddfe4a8bf7bf3d2682c129726814283341edf7c316892423772302f9" },
 ] as const;
 
 // Refused in simulation, so nothing reached the ledger. Names are the vault's errors.
@@ -58,7 +58,7 @@ export const SIZES = [
 ];
 
 // First ledger of the run above; the live panel reads events from here on.
-export const START_LEDGER = 6390178;
+export const START_LEDGER = 6390331;
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 
@@ -66,9 +66,9 @@ export const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGC
 // its instance (config, frozen flag, signers, any pending recovery) and the
 // native asset's limit and today's spending.
 export const STATE_KEYS = {
-  instance: "AAAABgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2RwAAABQAAAAB",
-  limit: "AAAABgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2RwAAABAAAAABAAAAAgAAAA8AAAAFTGltaXQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
-  spent: "AAAABgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2RwAAABAAAAABAAAAAgAAAA8AAAAFU3BlbnQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
+  instance: "AAAABgAAAAEGY8rnqzr/NEV6q2lqg1HmbYtDpbVrt0DgOjZolj+jeQAAABQAAAAB",
+  limit: "AAAABgAAAAEGY8rnqzr/NEV6q2lqg1HmbYtDpbVrt0DgOjZolj+jeQAAABAAAAABAAAAAgAAAA8AAAAFTGltaXQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
+  spent: "AAAABgAAAAEGY8rnqzr/NEV6q2lqg1HmbYtDpbVrt0DgOjZolj+jeQAAABAAAAABAAAAAgAAAA8AAAAFU3BlbnQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
 };
 
 // Mainnet run of sdk/scripts/mainnet.ts (19 Dec 2026), copied from evidence/mainnet.json.

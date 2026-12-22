@@ -18,7 +18,7 @@ function useSeen<T extends Element>() {
 
 /* ---------- How it works: one small machine per step ---------- */
 
-const MUXED = "WCKZ…PFPI"; // real deposit address of customer 1003, evidence/testnet.json
+const MUXED = "WADG…MMQG"; // real deposit address of customer 1003, evidence/testnet.json
 
 /** Step 1: the customer id slides into the vault address and a new address prints out. */
 export function AddressArt() {
@@ -26,7 +26,7 @@ export function AddressArt() {
   return (
     <svg ref={ref} viewBox="0 0 260 120" className="h-auto w-full" aria-hidden="true">
       <rect x="8" y="22" width="112" height="34" rx="6" fill="none" stroke={STEEL} />
-      <text x="20" y="44" fill="#c6cad3" fontSize="12" fontFamily="var(--font-geist-mono)">CCKZ…P63K</text>
+      <text x="20" y="44" fill="#c6cad3" fontSize="12" fontFamily="var(--font-geist-mono)">CADG…TNX2</text>
       <motion.g
         initial={{ x: 0, opacity: 0 }}
         animate={on ? { x: [0, 0, 92], opacity: [0, 1, 1] } : {}}
@@ -270,7 +270,7 @@ export function Replay() {
         <span className="text-soft">testnet run, replayed</span>
         <span className="flex items-center gap-2 text-faint">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-          vault CCKZ…P63K
+          vault CADG…TNX2
         </span>
       </div>
       <pre className="min-h-[188px] overflow-x-auto px-5 py-4 font-mono text-[12.5px] leading-[1.9]">

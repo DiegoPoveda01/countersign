@@ -16,7 +16,7 @@ type JsonVal = { i128?: string; u64?: string; address?: string; symbol?: string;
 type RpcEvent = { id: string; ledger: number; txHash: string; topicJson: JsonVal[]; valueJson: JsonVal };
 type RpcPage = { events: RpcEvent[]; cursor: string; latestLedger: number };
 
-const VAULT_TOPIC = "AAAAEgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2Rw=="; // ScVal of VAULT_ID
+const VAULT_TOPIC = "AAAAEgAAAAEGY8rnqzr/NEV6q2lqg1HmbYtDpbVrt0DgOjZolj+jeQ=="; // ScVal of VAULT_ID
 const FILTERS = [
   { type: "contract", contractIds: [NATIVE_SAC], topics: [["*", "*", VAULT_TOPIC, "**"], ["*", VAULT_TOPIC, "*", "**"]] },
 ];
