@@ -34,6 +34,10 @@ jobs:
           targets: wasm32v1-none
       - uses: stellar/stellar-cli@v30.0.1
       - run: stellar contract build --package countersign-vault
+      - uses: actions/upload-artifact@v4
+        with:
+          name: countersign_vault.wasm
+          path: target/wasm32v1-none/release/countersign_vault.wasm
       - run: |
           built=$(sha256sum target/wasm32v1-none/release/countersign_vault.wasm | cut -d' ' -f1)
           deployed=$(jq -r .wasmHash evidence/testnet.json)
