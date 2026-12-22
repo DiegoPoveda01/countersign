@@ -11,10 +11,15 @@
 //!   per asset. Loosening the policy (a new destination, a higher limit) waits
 //!   `delay` seconds; tightening it is immediate.
 //! - **A guardian** (for example the security team's account) can freeze the
-//!   vault and veto pending changes. It can never move funds.
+//!   vault and veto pending changes, recoveries included. It can never move
+//!   funds.
 //! - **Recovery.** If a key is lost, the recovery address can propose a new
 //!   key pair, which is installed only after `delay`. The current keys can
-//!   cancel the proposal while it waits.
+//!   cancel the proposal while it waits, unless the vault is frozen.
+//! - **If both keys are stolen**, the guardian freezes the vault. While it is
+//!   frozen the keys cannot rotate themselves or cancel a recovery, and
+//!   unfreezing waits `delay` (a new freeze cancels it) and is refused while a
+//!   recovery is pending, so the recovery address can take the vault back.
 //!
 //! Deposits need no code here. Each customer is given a CAP-84 muxed address
 //! (this contract's id plus a 64-bit customer id); the asset contract credits
@@ -108,6 +113,8 @@ enum DataKey {
     Config,
     Frozen,
     Recovery,
+    /// When a requested unfreeze applies.
+    Unfreeze,
     Limit(Address),
     Spent(Address),
     /// Destination -> time from which it may receive funds.
@@ -128,6 +135,8 @@ pub enum VaultError {
     NoRecovery = 6,
     RecoveryNotReady = 7,
     InvalidAmount = 8,
+    /// Unfreezing waits until the pending recovery is installed or vetoed.
+    RecoveryPending = 9,
 }
 
 #[contractevent(topics = ["rotated"])]
@@ -173,6 +182,13 @@ pub struct Vetoed {
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrozenSet {
     pub frozen: bool,
+}
+
+#[contractevent(topics = ["unfreeze"])]
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnfreezeRequested {
+    /// When the vault unfreezes.
+    pub eta: u64,
 }
 
 #[contractevent(topics = ["recovery"])]
@@ -233,11 +249,18 @@ impl Vault {
         config(&env)
     }
 
+    /// True from a guardian freeze until a requested unfreeze applies.
     pub fn frozen(env: Env) -> bool {
-        env.storage()
-            .instance()
-            .get(&DataKey::Frozen)
-            .unwrap_or(false)
+        let store = env.storage().instance();
+        store.get(&DataKey::Frozen).unwrap_or(false)
+            && store
+                .get::<_, u64>(&DataKey::Unfreeze)
+                .is_none_or(|eta| env.ledger().timestamp() < eta)
+    }
+
+    /// When a requested unfreeze applies, if one is pending.
+    pub fn unfreeze_at(env: Env) -> Option<u64> {
+        env.storage().instance().get(&DataKey::Unfreeze)
     }
 
     /// Daily limit, today's spending and any pending raise for an asset.
@@ -319,23 +342,43 @@ impl Vault {
         DestinationRemoved { destination }.publish(&env);
     }
 
-    pub fn unfreeze(env: Env) {
+    /// The vault unfreezes after `delay`, unless the guardian freezes it
+    /// again first. Refused while a recovery is pending.
+    pub fn unfreeze(env: Env) -> Result<(), VaultError> {
         env.current_contract_address().require_auth();
-        env.storage().instance().set(&DataKey::Frozen, &false);
-        FrozenSet { frozen: false }.publish(&env);
+        let store = env.storage().instance();
+        if !Self::frozen(env.clone()) || store.has(&DataKey::Unfreeze) {
+            return Ok(());
+        }
+        if store.has(&DataKey::Recovery) {
+            return Err(VaultError::RecoveryPending);
+        }
+        let eta = env.ledger().timestamp() + config(&env).delay;
+        store.set(&DataKey::Unfreeze, &eta);
+        UnfreezeRequested { eta }.publish(&env);
+        Ok(())
     }
 
-    /// Replace both keys at once, signed by the current pair.
-    pub fn rotate(env: Env, ed: BytesN<32>, pq: BytesN<1952>) {
+    /// Replace both keys at once, signed by the current pair. Refused while
+    /// frozen, so stolen keys cannot lock the owners out.
+    pub fn rotate(env: Env, ed: BytesN<32>, pq: BytesN<1952>) -> Result<(), VaultError> {
         env.current_contract_address().require_auth();
+        if Self::frozen(env.clone()) {
+            return Err(VaultError::Frozen);
+        }
         let pq_hash = sha256(&env, &pq);
         set_signers(&env, &Signers { ed: ed.clone(), pq });
         Rotated { ed, pq_hash }.publish(&env);
+        Ok(())
     }
 
-    /// The current keys refuse a recovery they did not ask for.
+    /// The current keys refuse a recovery they did not ask for. Refused while
+    /// frozen: then only the guardian can stop a recovery.
     pub fn cancel_recovery(env: Env) -> Result<(), VaultError> {
         env.current_contract_address().require_auth();
+        if Self::frozen(env.clone()) {
+            return Err(VaultError::Frozen);
+        }
         if !env.storage().instance().has(&DataKey::Recovery) {
             return Err(VaultError::NoRecovery);
         }
@@ -346,17 +389,25 @@ impl Vault {
 
     // ---- Guardian ----------------------------------------------------------
 
-    /// Stops every withdrawal until both keys unfreeze the vault.
+    /// Stops every withdrawal until both keys unfreeze the vault. Also
+    /// cancels an unfreeze that is still waiting.
     pub fn freeze(env: Env) {
         config(&env).guardian.require_auth();
         env.storage().instance().set(&DataKey::Frozen, &true);
+        env.storage().instance().remove(&DataKey::Unfreeze);
         FrozenSet { frozen: true }.publish(&env);
     }
 
-    /// Cancels a pending limit raise for `target` (as an asset) and a pending
-    /// destination `target` that is not active yet.
+    /// Cancels a pending limit raise for `target` (as an asset), a pending
+    /// destination `target` that is not active yet, and, when `target` is the
+    /// recovery address, a pending recovery.
     pub fn veto(env: Env, target: Address) {
-        config(&env).guardian.require_auth();
+        let config = config(&env);
+        config.guardian.require_auth();
+        if target == config.recovery && env.storage().instance().has(&DataKey::Recovery) {
+            env.storage().instance().remove(&DataKey::Recovery);
+            RecoveryCancelled {}.publish(&env);
+        }
         if let Some(l) = current_limit(&env, &target) {
             if l.eta != 0 {
                 let kept = Limit {
@@ -445,6 +496,13 @@ impl CustomAccountInterface for Vault {
                 continue;
             }
             if c.fn_name != symbol_short!("transfer") || c.args.len() != 3 {
+                return Err(VaultError::NotPermitted);
+            }
+            // Only the vault's own funds: a contract that asks for the vault's
+            // authorization on someone else's transfer is refused.
+            let from = Address::try_from_val(&env, &c.args.get_unchecked(0))
+                .map_err(|_| VaultError::NotPermitted)?;
+            if from != me {
                 return Err(VaultError::NotPermitted);
             }
             if Self::frozen(env.clone()) {

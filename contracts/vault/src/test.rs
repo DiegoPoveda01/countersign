@@ -318,6 +318,39 @@ fn removing_a_destination_is_immediate() {
 }
 
 #[test]
+fn transfers_in_one_authorization_share_the_daily_limit() {
+    let f = setup();
+    let mut contexts = transfer(&f, f.treasury.into_val(&f.env), 60);
+    contexts.append(&transfer(&f, f.treasury.into_val(&f.env), 41));
+    assert_eq!(
+        auth(&f, f.sig.clone(), contexts),
+        Err(VaultError::OverDailyLimit)
+    );
+    assert_eq!(
+        client(&f).policy(&f.asset).spent_today,
+        0,
+        "a refused authorization spends nothing"
+    );
+}
+
+#[test]
+fn transfer_of_someone_elses_funds_is_refused() {
+    let f = setup();
+    let other = Address::generate(&f.env);
+    let args = vec![
+        &f.env,
+        other.into_val(&f.env),
+        f.treasury.into_val(&f.env),
+        1i128.into_val(&f.env),
+    ];
+    let contexts = call(&f, &f.asset, "transfer", args);
+    assert_eq!(
+        auth(&f, f.sig.clone(), contexts),
+        Err(VaultError::NotPermitted)
+    );
+}
+
+#[test]
 fn raising_the_limit_waits_lowering_it_does_not() {
     let f = setup();
     f.env.mock_all_auths();
@@ -356,7 +389,61 @@ fn guardian_freezes_and_only_both_keys_unfreeze() {
 
     c.unfreeze();
     assert_eq!(f.env.auths()[0].0, f.vault);
+    assert_eq!(c.unfreeze_at(), Some(START + DELAY));
+    f.env.ledger().set_timestamp(START + DELAY - 1);
+    assert_eq!(
+        withdraw(&f, &f.treasury, 1),
+        Err(VaultError::Frozen),
+        "unfreezing waits"
+    );
+    f.env.ledger().set_timestamp(START + DELAY);
     assert_eq!(withdraw(&f, &f.treasury, 1), Ok(()));
+}
+
+#[test]
+fn a_new_freeze_cancels_a_waiting_unfreeze() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    c.freeze();
+    c.unfreeze();
+    f.env.ledger().set_timestamp(START + 10);
+    c.freeze();
+    assert_eq!(c.unfreeze_at(), None);
+    f.env.ledger().set_timestamp(START + DELAY);
+    assert!(c.frozen());
+}
+
+/// Both keys stolen: the guardian freezes and the recovery address takes the
+/// vault back; the stolen keys cannot rotate, cancel the recovery or unfreeze.
+#[test]
+fn stolen_keys_cannot_outrun_a_freeze_and_a_recovery() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    c.freeze();
+    c.start_recovery(&replacement(&f.env));
+
+    let s = replacement(&f.env);
+    assert_eq!(c.try_rotate(&s.ed, &s.pq), Err(Ok(VaultError::Frozen)));
+    assert_eq!(c.try_cancel_recovery(), Err(Ok(VaultError::Frozen)));
+    assert_eq!(c.try_unfreeze(), Err(Ok(VaultError::RecoveryPending)));
+
+    f.env.ledger().set_timestamp(START + DELAY);
+    c.finish_recovery();
+    assert_eq!(c.signers(), replacement(&f.env));
+    assert!(c.frozen(), "the new keys unfreeze, after the delay");
+}
+
+#[test]
+fn guardian_vetoes_a_recovery() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    c.start_recovery(&replacement(&f.env));
+    c.veto(&f.recovery);
+    assert_eq!(f.env.auths()[0].0, f.guardian);
+    assert_eq!(c.recovery(), None);
 }
 
 #[test]
