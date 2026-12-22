@@ -16,7 +16,8 @@
 //
 // Read-only commands: address, balances, policy. `keys` makes a new key pair
 // as two files, one per custodian, plus the public half. `payer`, `deploy` and
-// `deposit` set up a vault of your own on testnet.
+// `deposit` set up a vault of your own on testnet. `freeze` and `veto` are the
+// guardian's, for when something looks wrong.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -29,6 +30,7 @@ import {
   depositAddress,
   fromHex,
   generateKeys,
+  hybridSigner,
   publicKeys,
   reviewPrepared,
   tally,
@@ -38,19 +40,22 @@ import {
 
 const USAGE = `usage:
   countersign address  <vault> <customer-id>
-  countersign balances <vault> [--from-ledger N]
+  countersign balances <vault> [--asset C...] [--from-ledger N]
   countersign policy   <vault> [--asset C...]
   countersign keys     --ed-out ed.key.json --pq-out pq.key.json [--pub-out pub.json]
   countersign payer    --out payer.key.json      (testnet account funded by friendbot)
   countersign deploy   --keys pub.json --guardian <C...|pub.json> --recovery <C...|pub.json>
-                       --allow G... --limit XLM [--delay-hours 24]
-  countersign deposit  <vault> <customer-id> --amount XLM
-  countersign prepare  <vault> --to G... --amount XLM --payer G... [--out req.json]
+                       --allow G... --limit N [--asset C...] [--delay-hours 24]
+  countersign deposit  <vault> <customer-id> --amount N [--asset C...]
+  countersign prepare  <vault> --to G... --amount N --payer G... [--asset C...] [--out req.json]
   countersign sign     <req.json> --ed <key.json> | --pq <key.json> [--yes]
   countersign submit   <req.json>
+  countersign freeze   <vault> --ed <key.json> --pq <key.json>             (the guardian's keys)
+  countersign veto     <vault> <address> --ed <key.json> --pq <key.json>   (the guardian's keys)
 
-deploy, deposit and submit pay fees from --payer-key payer.key.json or from the
-secret in COUNTERSIGN_PAYER_SECRET.`;
+Amounts are XLM, or the Stellar asset whose contract --asset names (7 decimals).
+deploy, deposit, submit, freeze and veto pay fees from --payer-key payer.key.json
+or from the secret in COUNTERSIGN_PAYER_SECRET.`;
 
 /** Request file: a prepared call plus whatever signatures have been added. */
 type Request = PreparedCall & { ed?: string[]; pq?: string[] };
@@ -84,6 +89,8 @@ const { positionals, values } = parseArgs({
 });
 const [command, target, extra] = positionals;
 const xlm = (stroops: bigint) => `${Number(stroops) / 1e7} XLM`;
+/** An amount of the asset in --asset, or of XLM. */
+const money = (units: bigint) => (values.asset ? `${Number(units) / 1e7} of asset ${values.asset}` : xlm(units));
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 function fail(message: string): never {
   console.error(message);
@@ -102,6 +109,13 @@ function payerKey(): Keypair {
     : process.env.COUNTERSIGN_PAYER_SECRET;
   return Keypair.fromSecret(need(secret, "--payer-key or COUNTERSIGN_PAYER_SECRET"));
 }
+/** The guardian's two key files, used together: freezing cannot wait for a second machine. */
+async function asGuardian(vault: Vault) {
+  const { edSeed } = readJSON<{ edSeed?: string }>(need(values.ed, "--ed"));
+  const { pqSeed } = readJSON<{ pqSeed?: string }>(need(values.pq, "--pq"));
+  const keys = { edSeed: fromHex(need(edSeed, "edSeed in key file")), pqSeed: fromHex(need(pqSeed, "pqSeed in key file")) };
+  return { contract: (await vault.config()).guardian, signer: hybridSigner(keys), feePayer: payerKey() };
+}
 const readPublic = (file: string) => {
   const j = readJSON<{ ed?: string; pq?: string }>(file);
   return { ed: fromHex(need(j.ed, `ed in ${file}`)), pq: fromHex(need(j.pq, `pq in ${file}`)) };
@@ -117,13 +131,13 @@ switch (command) {
   case "balances": {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
     const from = values["from-ledger"] ? Number(values["from-ledger"]) : undefined;
-    const t = tally(await vault.movements(undefined, from));
+    const t = tally(await vault.movements(values.asset, from));
     for (const [id, amount] of [...t.customers].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-      console.log(`customer ${id}  ${xlm(amount)}  ${depositAddress(target, id)}`);
+      console.log(`customer ${id}  ${money(amount)}  ${depositAddress(target, id)}`);
     }
-    if (t.untagged) console.log(`untagged deposits  ${xlm(t.untagged)}`);
-    console.log(`withdrawn  ${xlm(t.withdrawn)}`);
-    console.log(`on chain   ${xlm(await vault.balance())}`);
+    if (t.untagged) console.log(`untagged deposits  ${money(t.untagged)}`);
+    console.log(`withdrawn  ${money(t.withdrawn)}`);
+    console.log(`on chain   ${money(await vault.balance(values.asset))}`);
     break;
   }
 
@@ -136,9 +150,9 @@ switch (command) {
       vault.unfreezeAt(),
       vault.recovery(),
     ]);
-    console.log(`daily limit     ${xlm(policy.limit)} (spent today ${xlm(policy.spentToday)})`);
+    console.log(`daily limit     ${money(policy.limit)} (spent today ${money(policy.spentToday)})`);
     if (policy.pendingEta > 0) {
-      console.log(`pending limit   ${xlm(policy.pendingLimit)} from ${new Date(policy.pendingEta * 1000).toISOString()}`);
+      console.log(`pending limit   ${money(policy.pendingLimit)} from ${new Date(policy.pendingEta * 1000).toISOString()}`);
     }
     console.log(`delay           ${config.delay / 3600} h for new destinations, raised limits and recovery`);
     console.log(`guardian        ${config.guardian} (can freeze and veto, cannot move funds)`);
@@ -201,7 +215,7 @@ switch (command) {
       guardian: await role("guardian", guardian),
       recovery: await role("recovery", recovery),
       delay,
-      limits: { [Vault.connect({ contractId: "" }).nativeAsset]: limit },
+      limits: { [values.asset ?? Vault.connect({ contractId: "" }).nativeAsset]: limit },
       allowed,
       feePayer,
     });
@@ -213,8 +227,8 @@ switch (command) {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
     const customerId = BigInt(need(extra, "<customer-id>"));
     const amount = stroops(need(values.amount, "--amount"));
-    const hash = await vault.deposit({ customerId, amount, from: payerKey() });
-    console.log(`deposited  ${xlm(amount)} for customer ${customerId}\nhttps://stellar.expert/explorer/testnet/tx/${hash}`);
+    const hash = await vault.deposit({ customerId, amount, from: payerKey(), asset: values.asset });
+    console.log(`deposited  ${money(amount)} for customer ${customerId}\nhttps://stellar.expert/explorer/testnet/tx/${hash}`);
     break;
   }
 
@@ -296,6 +310,25 @@ switch (command) {
     const r = await vault.submitPrepared(req, sigs, payer);
     if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
     console.log(`released  ${r.hash}`);
+    console.log(`https://stellar.expert/explorer/testnet/tx/${r.hash}`);
+    break;
+  }
+
+  case "freeze": {
+    const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    const r = await vault.freeze(await asGuardian(vault));
+    if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
+    console.log(`frozen: no withdrawals until the vault's keys ask to open it and the delay passes`);
+    console.log(`https://stellar.expert/explorer/testnet/tx/${r.hash}`);
+    break;
+  }
+
+  case "veto": {
+    const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    const what = need(extra, "<address>");
+    const r = await vault.veto(what, await asGuardian(vault));
+    if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
+    console.log(`vetoed the pending change for ${what}`);
     console.log(`https://stellar.expert/explorer/testnet/tx/${r.hash}`);
     break;
   }
