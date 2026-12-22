@@ -55,6 +55,7 @@ export const VAULT_ERRORS = {
   6: "NoRecovery",
   7: "RecoveryNotReady",
   8: "InvalidAmount",
+  9: "RecoveryPending",
 } as const;
 export type VaultErrorName = (typeof VAULT_ERRORS)[keyof typeof VAULT_ERRORS];
 
@@ -312,6 +313,11 @@ export class Vault {
   }
   async frozen(): Promise<boolean> {
     return (await this.read(this.contractId, "frozen", [])) as boolean;
+  }
+  /** Unix time at which a requested unfreeze applies, or null if none is pending. */
+  async unfreezeAt(): Promise<number | null> {
+    const t = await this.read(this.contractId, "unfreeze_at", []);
+    return t == null ? null : Number(t);
   }
   /** Unix time from which `destination` may receive funds, or null if it is not approved. */
   async allowedFrom(destination: string): Promise<number | null> {

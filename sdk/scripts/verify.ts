@@ -5,8 +5,8 @@
 // 1. the vault contract exists and stores the published signer keys and policy
 // 2. every deposit address decodes to (vault, customer id) and its tx succeeded
 // 3. every recorded action succeeded: the hybrid withdrawal, the pending
-//    destination, the guardian's veto and freeze, the unfreeze, the recovery
-//    proposal and its cancellation
+//    destination, the guardian's veto and freeze, the recovery proposal, the
+//    guardian's veto of it and the delayed unfreeze
 // 4. a withdrawal signed with an Ed25519 key but no ML-DSA-65 key is refused
 //    right now, in simulation (nothing is submitted)
 // 5. per-customer balances rebuilt from chain events match the deposits
@@ -47,11 +47,12 @@ await check("vault stores the published Ed25519 and ML-DSA-65 keys", async () =>
 });
 
 await check("vault enforces the published policy (daily limit, treasury, guardian, recovery, delay)", async () => {
-  const [config, policy, treasuryFrom, frozen, recovery] = await Promise.all([
+  const [config, policy, treasuryFrom, frozen, unfreezeAt, recovery] = await Promise.all([
     vault.config(),
     vault.policy(evidence.policy.asset),
     vault.allowedFrom(evidence.policy.treasury),
     vault.frozen(),
+    vault.unfreezeAt(),
     vault.recovery(),
   ]);
   const ok =
@@ -60,9 +61,11 @@ await check("vault enforces the published policy (daily limit, treasury, guardia
     config.delay === evidence.policy.delaySeconds &&
     policy.limit === BigInt(evidence.policy.dailyLimit) &&
     treasuryFrom === 0 &&
-    !frozen &&
+    // The demo ends with an unfreeze that waits out the delay.
+    (!frozen || unfreezeAt !== null) &&
     recovery === null;
-  return ok ? `${Number(policy.limit) / 1e7} XLM a day, ${config.delay / 3600} h delay` : false;
+  const state = frozen ? `, frozen until ${new Date(unfreezeAt! * 1000).toISOString()}` : "";
+  return ok ? `${Number(policy.limit) / 1e7} XLM a day, ${config.delay / 3600} h delay${state}` : false;
 });
 
 for (const d of evidence.deposits) {

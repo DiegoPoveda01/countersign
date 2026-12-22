@@ -143,15 +143,20 @@ if ((await vault.allowedFrom(outsider)) !== null) throw new Error("veto did not 
 step("guardian freezes the vault");
 done("guardian freeze", await vault.freeze(guardian));
 refused("both keys while frozen", await vault.withdraw({ to: treasury, amount: XLM, signer, feePayer: payer }));
-done("unfreeze (both keys)", await vault.unfreeze(signer, payer));
 
 // ---- Recovery ------------------------------------------------------------------
 
-step("recovery address proposes new keys; the current keys cancel it");
+step("recovery address proposes new keys; while frozen the keys cannot stop it");
 const proposal = publicKeys(generateKeys());
 done("start recovery (pending 24 h)", await vault.startRecovery(proposal, recovery));
 refused("finish recovery before the delay", await vault.finishRecovery(payer));
-done("cancel recovery (both keys)", await vault.cancelRecovery(signer, payer));
+refused("both keys cancel the recovery while frozen", await vault.cancelRecovery(signer, payer));
+refused("both keys unfreeze while a recovery is pending", await vault.unfreeze(signer, payer));
+
+step("guardian vetoes the recovery; both keys ask to unfreeze, which waits 24 h");
+done("guardian vetoes the recovery", await vault.veto(recovery.publicKey(), guardian));
+done("unfreeze (pending 24 h)", await vault.unfreeze(signer, payer));
+console.log(`  unfreezes at ${new Date((await vault.unfreezeAt())! * 1000).toISOString()}`);
 
 // ---- Evidence ------------------------------------------------------------------
 
