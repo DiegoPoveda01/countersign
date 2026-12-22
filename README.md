@@ -49,10 +49,10 @@ cd sdk && npm install && npm run verify
 ok    vault stores the published Ed25519 and ML-DSA-65 keys
 ok    vault enforces the published policy (daily limit, treasury, guardian, recovery, delay)  (5 XLM a day, 24 h delay)
 ok    deposit 1001: address belongs to the vault
-ok    deposit 1001: tx 3a96a9e9 succeeded
+ok    deposit 1001: tx 3e0c105b succeeded
 ...
-ok    guardian vetoes the recovery: tx 7cf6b203 succeeded
-ok    unfreeze (pending 24 h): tx 6979f05e succeeded
+ok    guardian vetoes the recovery: tx 4207c99a succeeded
+ok    unfreeze (pending 24 h): tx cdca7c9a succeeded
 ok    withdrawal without the ML-DSA-65 signature is refused now  (HostError: Error(Auth, InvalidAction))
 ok    withdrawal signed with the wrong pair of keys is refused now  (HostError: Error(Auth, InvalidAction))
 ok    vault balance  (16 XLM)
@@ -62,28 +62,28 @@ all checks passed
 
 ## Testnet evidence
 
-Vault [`CADGHSXH…TNX2`](https://stellar.expert/explorer/testnet/contract/CADGHSXHVM5P6NCFPKVWS2UDKHTG3C2DUW2WXN2A4A5DM2EWH6RXTNX2) (WASM `1eaf66c0…`), from the run recorded in [`evidence/testnet.json`](evidence/testnet.json). The WASM is the one CI builds from this repository on Linux with Rust 1.98.1 and stellar-cli 30.0.1; the `wasm-matches-testnet` job rebuilds it on every push and checks the bytes. A Windows build compiles the same code but orders a few functions differently, so its hash differs.
+Vault [`CB3JQGV7…2NJC`](https://stellar.expert/explorer/testnet/contract/CB3JQGV7RDUFAOHKK6KVIP5KIK7WRIEBOMU2V4NLH2LNRMOFAJBD2NJC) (WASM `1eaf66c0…`), from the run recorded in [`evidence/testnet.json`](evidence/testnet.json). The WASM is the one CI builds from this repository on Linux with Rust 1.98.1 and stellar-cli 30.0.1; the `wasm-matches-testnet` job rebuilds it on every push and checks the bytes. A Windows build compiles the same code but orders a few functions differently, so its hash differs.
 
 | What | Result | Transaction |
 |---|---|---|
-| Deposit, customer 1001, 5 XLM | credited by `to_muxed_id` | [`3a96a9e9…7814`](https://stellar.expert/explorer/testnet/tx/3a96a9e942f6413bca74078a94d5ef33f9f44de4d7166012d8942025872d7814) |
-| Deposit, customer 1002, 10 XLM | credited by `to_muxed_id` | [`dbc88f1d…e6cc`](https://stellar.expert/explorer/testnet/tx/dbc88f1d303c85fc99be6d16fd212af4c603cab89933679d07a5fdbaab10e6cc) |
-| Deposit, customer 1003, 3 XLM | credited by `to_muxed_id` | [`4becb320…5a1c`](https://stellar.expert/explorer/testnet/tx/4becb320c32b76af29c9e7f223c3d93ef37a3ee708cfece2ecca1a18f74f5a1c) |
+| Deposit, customer 1001, 5 XLM | credited by `to_muxed_id` | [`3e0c105b…1b63`](https://stellar.expert/explorer/testnet/tx/3e0c105b82b7f9ce9aa3633f92ebdfd66ca3c2b7bf70cd4270dccf39d3721b63) |
+| Deposit, customer 1002, 10 XLM | credited by `to_muxed_id` | [`484914a1…58a6`](https://stellar.expert/explorer/testnet/tx/484914a199a3814cf39885953d66962e742f6bf5491463146aad40ebfeee58a6) |
+| Deposit, customer 1003, 3 XLM | credited by `to_muxed_id` | [`8c8c7052…8e68`](https://stellar.expert/explorer/testnet/tx/8c8c7052b9dc7dbe22c034b280fab746169761a4e60ac095f615d44d0ad38e68) |
 | Withdrawal, Ed25519 only, 2 XLM | refused, `Error(Auth, InvalidAction)` | simulation |
-| Withdrawal, both keys, 2 XLM to the treasury | released | [`1543adf9…f4bf`](https://stellar.expert/explorer/testnet/tx/1543adf9648c107682ecd16d6e14dc81acd2afcf80e593cd72c044f84b95f4bf) |
+| Withdrawal, both keys, 2 XLM to the treasury | released | [`9b1602ae…1373`](https://stellar.expert/explorer/testnet/tx/9b1602ae393562e614b284f170a5b67ca7a2a3362c4b2aa3c9fc597715271373) |
 | Both keys, unapproved destination | refused, `DestinationNotAllowed` | simulation |
 | Both keys, 4 XLM (over the 5 XLM daily limit) | refused, `OverDailyLimit` | simulation |
-| Allow a new destination | pending 24 h | [`72db2de7…639f`](https://stellar.expert/explorer/testnet/tx/72db2de7565b5c7882a02e99fbe230ae4d194de2bf388124bede40c090d2639f) |
+| Allow a new destination | pending 24 h | [`7b8fa127…7ab2`](https://stellar.expert/explorer/testnet/tx/7b8fa1271cab0494af4405e6ba1fbc066497ba06db57d53d2e9aebddff7f7ab2) |
 | Both keys, to that pending destination | refused, `DestinationNotAllowed` | simulation |
-| Guardian vetoes it | removed | [`b4c4084f…50ff`](https://stellar.expert/explorer/testnet/tx/b4c4084fd91efa6f228265cbfd00cdb31537817afb582e64fa6dc4b9accd50ff) |
-| Guardian freezes the vault | frozen | [`3a050935…e6d9`](https://stellar.expert/explorer/testnet/tx/3a050935431974c3d047360dd893853ec1a39614a235ec156b13f1449ad2e6d9) |
+| Guardian vetoes it | removed | [`6e0d3c89…da9f`](https://stellar.expert/explorer/testnet/tx/6e0d3c89dedd4ec206cbcb12d4c802dfb10bc32091519c9bdebfd15b5c06da9f) |
+| Guardian freezes the vault | frozen | [`5c98a9c6…e6d9`](https://stellar.expert/explorer/testnet/tx/5c98a9c67c5fb138bf0ca20a7911d7e76a0c93c9c7509bb5dce10805efb5e6d9) |
 | Both keys, vault frozen | refused, `Frozen` | simulation |
-| Recovery address proposes new keys | pending 24 h | [`15611a28…fc78`](https://stellar.expert/explorer/testnet/tx/15611a28e6665ee9ed5f5885e1a5b557012a7dc879ad1ce733e400f98e29fc78) |
+| Recovery address proposes new keys | pending 24 h | [`444af327…9787`](https://stellar.expert/explorer/testnet/tx/444af32775e846ec160f88e65c478d99900676bde968045b6e2c64acddc79787) |
 | Install them before the delay | refused, `RecoveryNotReady` | simulation |
 | Both keys cancel the recovery while frozen | refused, `Frozen` | simulation |
 | Both keys unfreeze while the recovery waits | refused, `RecoveryPending` | simulation |
-| Guardian vetoes the recovery | cancelled | [`7cf6b203…0588`](https://stellar.expert/explorer/testnet/tx/7cf6b2036ecb797350776d8a721768322cee217f11640ed6b13c9a04c19d0588) |
-| Both keys ask to unfreeze | open 24 h later | [`6979f05e…02f9`](https://stellar.expert/explorer/testnet/tx/6979f05eddfe4a8bf7bf3d2682c129726814283341edf7c316892423772302f9) |
+| Guardian vetoes the recovery | cancelled | [`4207c99a…9dac`](https://stellar.expert/explorer/testnet/tx/4207c99a9fbe579ea0aa4c2ffb0cf24c0b31a6688b907ef240373f394e659dac) |
+| Both keys ask to unfreeze | open 24 h later | [`cdca7c9a…f727`](https://stellar.expert/explorer/testnet/tx/cdca7c9af57ce778849710361d52231ebe11ff1d0aae1c7c555e1b114e2af727) |
 
 On the previous testnet vault ([`CAINXI2O…2QQ7`](https://stellar.expert/explorer/testnet/contract/CAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2QQ7)), 1 XLM went to the treasury with the split-signing CLI below ([`8df9ac79…dced5`](https://stellar.expert/explorer/testnet/tx/8df9ac79e20d91edca75a710c6146bb1c8f207891896f62fa9f62f3b6dddced5)); a 3 XLM request the same day was refused with `OverDailyLimit`.
 
@@ -155,8 +155,8 @@ The delay, guardian and recovery address are set at deploy. Everything a withdra
 ```ts
 import { Vault, hybridSigner, tally } from "countersign-sdk";
 
-const vault = Vault.connect({ contractId: "CADGHSXH…TNX2" }); // testnet by default
-vault.depositAddress(1003n);                                  // "WADGHSXH…MMQG"
+const vault = Vault.connect({ contractId: "CB3JQGV7…2NJC" }); // testnet by default
+vault.depositAddress(1003n);                                  // "WB3JQGV7…MMQG"
 
 const result = await vault.withdraw({
   to: "G…",
