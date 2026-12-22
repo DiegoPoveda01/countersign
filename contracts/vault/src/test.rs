@@ -4,7 +4,9 @@ use super::*;
 use soroban_sdk::{
     auth::ContractContext,
     map,
-    testutils::{Address as _, Events as _, Ledger as _, MuxedAddress as _},
+    testutils::{
+        storage::Persistent as _, Address as _, Events as _, Ledger as _, MuxedAddress as _,
+    },
     token, vec, Address, IntoVal, MuxedAddress, Symbol, Val,
 };
 
@@ -524,6 +526,71 @@ fn keys_and_recovery_together_replace_a_hostile_guardian() {
     c.freeze();
     assert_eq!(f.env.auths()[0].0, next);
     assert!(c.try_replace_guardian(&f.recovery).is_err());
+}
+
+/// A stolen recovery key can propose again after every veto, and each proposal
+/// cancels the waiting unfreeze. The keys and the guardian end that.
+#[test]
+fn keys_and_guardian_together_replace_a_hostile_recovery_address() {
+    let f = setup();
+    let c = client(&f);
+    let next = Address::generate(&f.env);
+    assert!(c.try_replace_recovery(&next).is_err());
+
+    f.env.mock_all_auths();
+    c.freeze();
+    c.unfreeze();
+    c.start_recovery(&replacement(&f.env));
+    assert_eq!(c.unfreeze_at(), None, "the hostile proposal blocks opening");
+
+    c.replace_recovery(&next);
+    let signed: std::vec::Vec<_> = f.env.auths().into_iter().map(|a| a.0).collect();
+    assert_eq!(signed, [f.vault.clone(), f.guardian.clone()]);
+    assert_eq!(c.config().recovery, next);
+    assert_eq!(c.recovery(), None, "its proposal goes with it");
+    c.unfreeze();
+    f.env.ledger().set_timestamp(START + DELAY);
+    assert_eq!(withdraw(&f, &f.treasury, 1), Ok(()));
+
+    c.start_recovery(&replacement(&f.env));
+    assert_eq!(f.env.auths()[0].0, next);
+    assert!(c.try_replace_recovery(&f.guardian).is_err());
+}
+
+#[test]
+fn a_frozen_vault_accepts_no_loosening() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    let thief = Address::generate(&f.env);
+    c.freeze();
+    assert_eq!(c.try_allow(&thief), Err(Ok(VaultError::Frozen)));
+    assert_eq!(c.try_set_limit(&f.asset, &500), Err(Ok(VaultError::Frozen)));
+    assert_eq!(c.allowed_from(&thief), None);
+    assert_eq!(c.policy(&f.asset).pending_limit, 0);
+
+    c.set_limit(&f.asset, &10);
+    c.disallow(&f.treasury);
+    assert_eq!(c.policy(&f.asset).limit, 10, "tightening still works");
+}
+
+/// A vault in daily use must not lose its limit entry to state expiry.
+#[test]
+fn a_withdrawal_keeps_the_limit_alive() {
+    let f = setup();
+    let ttl = || {
+        f.env.as_contract(&f.vault, || {
+            let key = DataKey::Limit(f.asset.clone());
+            f.env.storage().persistent().get_ttl(&key)
+        })
+    };
+    let sequence = f.env.ledger().sequence();
+    f.env
+        .ledger()
+        .set_sequence_number(sequence + TTL_EXTEND_TO - TTL_THRESHOLD + 1);
+    assert!(ttl() < TTL_THRESHOLD);
+    assert_eq!(withdraw(&f, &f.treasury, 1), Ok(()));
+    assert_eq!(ttl(), TTL_EXTEND_TO);
 }
 
 fn deploy_with(guardian_is_recovery: bool, delay: u64) {

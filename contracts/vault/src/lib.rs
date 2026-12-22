@@ -14,7 +14,8 @@
 //!   vault and veto pending changes, recoveries included. It can never move
 //!   funds.
 //!   If its key turns hostile, the current keys and the recovery address
-//!   together replace it.
+//!   together replace it. In the same way, the current keys and the guardian
+//!   together replace a hostile recovery address.
 //! - **Recovery.** If a key is lost, the recovery address can propose a new
 //!   key pair, which is installed only after `delay`. The current keys can
 //!   cancel the proposal while it waits, unless the vault is frozen.
@@ -67,7 +68,7 @@ pub struct HybridSig {
     pub pq: BytesN<3309>,
 }
 
-/// Roles and timing. Only the guardian can change after deployment.
+/// Roles and timing. The delay is fixed at deployment.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
@@ -221,6 +222,12 @@ pub struct GuardianReplaced {
     pub guardian: Address,
 }
 
+#[contractevent(topics = ["recovery_replaced"])]
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecoveryReplaced {
+    pub recovery: Address,
+}
+
 #[contract]
 pub struct Vault;
 
@@ -313,7 +320,8 @@ impl Vault {
 
     // ---- Policy: the vault authorizes these itself, so both keys sign ------
 
-    /// Lowering a limit applies now; raising it applies after `delay`.
+    /// Lowering a limit applies now; raising it applies after `delay` and is
+    /// refused while frozen, so stolen keys cannot queue one behind a recovery.
     pub fn set_limit(env: Env, asset: Address, amount: i128) -> Result<(), VaultError> {
         env.current_contract_address().require_auth();
         if amount < 0 {
@@ -331,6 +339,9 @@ impl Vault {
                 now,
             )
         } else {
+            if Self::frozen(env.clone()) {
+                return Err(VaultError::Frozen);
+            }
             let eta = now + config(&env).delay;
             (
                 Limit {
@@ -349,11 +360,15 @@ impl Vault {
     /// A new destination can receive funds only after `delay`. Approving a
     /// muxed address approves that id alone, so an account shared by many
     /// customers (an exchange's) does not open the vault to all of them.
-    pub fn allow(env: Env, destination: MuxedAddress) {
+    /// Refused while frozen, like a raised limit.
+    pub fn allow(env: Env, destination: MuxedAddress) -> Result<(), VaultError> {
         env.current_contract_address().require_auth();
+        if Self::frozen(env.clone()) {
+            return Err(VaultError::Frozen);
+        }
         let key = allowed_key(&destination);
         if env.storage().persistent().has(&key) {
-            return;
+            return Ok(());
         }
         let eta = env.ledger().timestamp() + config(&env).delay;
         put(&env, &key, &eta);
@@ -363,6 +378,7 @@ impl Vault {
             eta,
         }
         .publish(&env);
+        Ok(())
     }
 
     /// Removing a destination applies now.
@@ -438,6 +454,28 @@ impl Vault {
         config.guardian = guardian.clone();
         env.storage().instance().set(&DataKey::Config, &config);
         GuardianReplaced { guardian }.publish(&env);
+    }
+
+    /// Replaces the recovery address, signed by the current keys and the
+    /// guardian together, and drops the recovery it proposed, if any. Without
+    /// it a stolen recovery key could propose again and again, and each
+    /// proposal keeps a frozen vault from opening. Applies at once.
+    pub fn replace_recovery(env: Env, recovery: Address) {
+        env.current_contract_address().require_auth();
+        let mut config = config(&env);
+        config.guardian.require_auth();
+        assert!(
+            recovery != config.guardian,
+            "guardian and recovery must differ"
+        );
+        config.recovery = recovery.clone();
+        let store = env.storage().instance();
+        store.set(&DataKey::Config, &config);
+        if store.has(&DataKey::Recovery) {
+            store.remove(&DataKey::Recovery);
+            RecoveryCancelled {}.publish(&env);
+        }
+        RecoveryReplaced { recovery }.publish(&env);
     }
 
     // ---- Guardian ----------------------------------------------------------
@@ -615,6 +653,12 @@ fn spend(env: &Env, asset: &Address, amount: i128) -> Result<(), VaultError> {
         env,
         &DataKey::Spent(asset.clone()),
         &Spent { day, amount: total },
+    );
+    // The limit is only read here, and it must live as long as the vault is used.
+    env.storage().persistent().extend_ttl(
+        &DataKey::Limit(asset.clone()),
+        TTL_THRESHOLD,
+        TTL_EXTEND_TO,
     );
     Ok(())
 }

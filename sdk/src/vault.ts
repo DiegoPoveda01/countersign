@@ -322,6 +322,17 @@ export class Vault {
       feePayer: recovery.feePayer,
     });
   }
+  /** Replaces the recovery address at once and drops its proposal. Signed by the vault's keys and the guardian together. */
+  replaceRecovery(recovery: string, signer: Signer, guardian: HybridRole) {
+    return this.invoke({
+      contract: this.contractId,
+      method: "replace_recovery",
+      args: [new Address(recovery).toScVal()],
+      signer,
+      signers: { [guardian.contract]: guardian.signer },
+      feePayer: guardian.feePayer,
+    });
+  }
 
   // ---- Guardian and recovery: a hybrid role contract, or a classical account
   // signing as the tx source.
@@ -422,9 +433,9 @@ export class Vault {
     const validUntil = (await this.server.getLatestLedger()).sequence + (p.validFor ?? 720);
     const payloads: string[] = [];
     const entries = await Promise.all(
-      (recorded.result?.auth ?? []).map((entry) =>
+      (recorded.result?.auth ?? []).map((entry, i) =>
         authorizeEntry(entry, async (_preimage, payload) => {
-          payloads.push(toHex(payload));
+          payloads[i] = toHex(payload);
           return { signatureScVal: xdr.ScVal.scvVoid() };
         }, validUntil, this.networkPassphrase),
       ),
