@@ -1,9 +1,9 @@
 {
   "network": "testnet",
-  "generatedAt": "2026-12-19T05:53:32.659Z",
-  "vault": "CAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2QQ7",
-  "deployLedger": 6327181,
-  "wasmHash": "e3795bbc1b5f416d9446603bb060392f0c420605371be728eac4cd24053e2abd",
+  "generatedAt": "2026-12-22T21:23:19.701Z",
+  "vault": "CCKZB2HGZBP4GPWC4BNMI5G4UHVJC6LERDRABOOZ4IY5UHFPSH3EP63K",
+  "deployLedger": 6390178,
+  "wasmHash": "ef5f7c800c21533fb3ae866f2b7f2f51821c2d0bb08df1546f1e1eb3b6d77b48",
   "signers": {
     "ed25519": "c64c5eb9db90af1f899e62be8f69b0579ca8e2c4293ca9d7d9328406aa11dd9a",
     "mlDsa65Sha256": "5d2143fa1665b09d3d2e7f1b3eaf8de9ca550cc9a77a8636673a0bedba91c14e"
@@ -19,63 +19,63 @@
   "deposits": [
     {
       "customerId": "1001",
-      "address": "WAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2AAAAAAAAAAD5GBPK",
+      "address": "WCKZB2HGZBP4GPWC4BNMI5G4UHVJC6LERDRABOOZ4IY5UHFPSH3EOAAAAAAAAAAD5GENI",
       "amount": "50000000",
-      "hash": "3f6b46674bab00b125f056197dd586cff6d91d2979b0f68c262ac426c10d1c9a"
+      "hash": "a9c57981bbe5a7c879fc99e82372509af11763e764e23c7c607664a0bc858782"
     },
     {
       "customerId": "1002",
-      "address": "WAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2AAAAAAAAAAD5LQ4K",
+      "address": "WCKZB2HGZBP4GPWC4BNMI5G4UHVJC6LERDRABOOZ4IY5UHFPSH3EOAAAAAAAAAAD5LV6I",
       "amount": "100000000",
-      "hash": "93968486c01eb5fd0faf6ee14cdd8fa76a78dbf79c0bbfaf394c210fdb2c5e62"
+      "hash": "74cd0486e666c2f72c95331b14c12c7f0e5b96b70806795136e14c8cea49cfe2"
     },
     {
       "customerId": "1003",
-      "address": "WAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2AAAAAAAAAAD5PANK",
+      "address": "WCKZB2HGZBP4GPWC4BNMI5G4UHVJC6LERDRABOOZ4IY5UHFPSH3EOAAAAAAAAAAD5PFPI",
       "amount": "30000000",
-      "hash": "b58361214c1e94e574f2e32daef0c99b1f43132b344610711768c627c70d0eb2"
+      "hash": "cb0eded0930662d6ec26168ab4e571885bf2e88406762f150cc938f190dd4d79"
     }
   ],
   "withdrawal": {
     "to": "GBENJM2HYQ2L7MZKQW3LNHX6EAMAHO3C33GMEHAJDSKYQMWKJ6I4R5AL",
     "amount": "20000000",
     "ok": true,
-    "hash": "7feac8e7da69dea50313f23d7cfbb7f7a398273a2cdde0a7edaab1f8e7322eea",
+    "hash": "83087db1f7b7429e8bfbec95e16ecc584c08d20c20870efd636dc6f9c3bd9eb7",
     "envelopeBytes": 4688,
-    "cpuInstructions": 4788027
+    "cpuInstructions": 4800106
   },
   "actions": [
     {
       "name": "deploy",
-      "hash": "1028274688d646ef0ca706a0c3474d22de4cb10002d5a9faf2d39a52634d1406"
+      "hash": "f0a07f0cd1a3bc1ef08e2ddfc6128e8763ed847e8a9ecd63307bc19a231658a0"
     },
     {
       "name": "withdraw 2 XLM to treasury",
-      "hash": "7feac8e7da69dea50313f23d7cfbb7f7a398273a2cdde0a7edaab1f8e7322eea"
+      "hash": "83087db1f7b7429e8bfbec95e16ecc584c08d20c20870efd636dc6f9c3bd9eb7"
     },
     {
       "name": "allow outsider (pending 24 h)",
-      "hash": "909ac7186e9fbaa2c1a6aff5556fb37b50f3814e2cda28572b7e7c922f5b64d6"
+      "hash": "64a82bbeda35265455b3b40cca8715ac8f9641fe9002782fb7085dfebb14e762"
     },
     {
       "name": "guardian veto",
-      "hash": "a6665cc4330035bbad5b0da377206c14eb732dcc3bb6079a4b8b95abd6e22ece"
+      "hash": "6e9013be596fbe1a597e64dcda24ace96a9079c892cf19ef880859d6e5983505"
     },
     {
       "name": "guardian freeze",
-      "hash": "e1aff43abe28e6c113d43cf4314c748e172463855136cf74619e6a049cf723fe"
-    },
-    {
-      "name": "unfreeze (both keys)",
-      "hash": "e5eb8e27a7fa92d49f9bb6e13317482a410ff0fa2bac8414816e80a268e0c7b8"
+      "hash": "ce756eeeaf031bcf0e776e1f82f4178111acae37b97043ca766ec10313960b63"
     },
     {
       "name": "start recovery (pending 24 h)",
-      "hash": "61b7704f0cdbe1e351480fa53d30fe6e7be1bf8716d8bae735a2897282779d5d"
+      "hash": "d97be58565715ba4522769c8f725c77684a45530cb84f17247d1b0c2e17e611d"
     },
     {
-      "name": "cancel recovery (both keys)",
-      "hash": "15220fa030d8bcef9eae80cb45d14ab9306a2cb3fbc573281ffb80aefbfec702"
+      "name": "guardian vetoes the recovery",
+      "hash": "e127c749d538c03a9707d0ba4b10ae7473796bf2e4c2b00dee94685cadb74620"
+    },
+    {
+      "name": "unfreeze (pending 24 h)",
+      "hash": "a1028669e9b6d348779f525d12c9cb16769203b64666b2066ac1972a47de5af4"
     }
   ],
   "refusals": [
@@ -102,7 +102,23 @@
     {
       "name": "finish recovery before the delay",
       "error": "RecoveryNotReady"
+    },
+    {
+      "name": "both keys cancel the recovery while frozen",
+      "error": "Frozen"
+    },
+    {
+      "name": "both keys unfreeze while a recovery is pending",
+      "error": "RecoveryPending"
     }
   ],
-  "balanceAfter": "160000000"
+  "balanceAfter": "160000000",
+  "web": {
+    "vaultTopic": "AAAAEgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2Rw==",
+    "stateKeys": {
+      "instance": "AAAABgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2RwAAABQAAAAB",
+      "limit": "AAAABgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2RwAAABAAAAABAAAAAgAAAA8AAAAFTGltaXQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
+      "spent": "AAAABgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2RwAAABAAAAABAAAAAgAAAA8AAAAFU3BlbnQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ=="
+    }
+  }
 }

@@ -23,6 +23,7 @@ type State = {
   pendingEta: number;
   spentToday: bigint;
   frozen: boolean;
+  unfreezeEta: number | null;
   recoveryEta: number | null;
   guardian: string;
   recovery: string;
@@ -49,12 +50,15 @@ function read(entries: Entry[]): State {
   const pendingEta = Number(field(limit, "eta")?.u64 ?? 0);
   const today = Math.floor(Date.now() / 86_400_000);
   const recoveryEta = field(instance("Recovery"), "eta")?.u64;
+  const unfreezeEta = instance("Unfreeze")?.u64;
+  const unfrozen = unfreezeEta !== undefined && Number(unfreezeEta) * 1000 <= Date.now();
   return {
     limit: BigInt(field(limit, "amount")?.i128 ?? 0),
     pendingLimit: BigInt(field(limit, "pending")?.i128 ?? 0),
     pendingEta,
     spentToday: Number(field(spent, "day")?.u64 ?? -1) === today ? BigInt(field(spent, "amount")?.i128 ?? 0) : 0n,
-    frozen: instance("Frozen")?.bool ?? false,
+    frozen: (instance("Frozen")?.bool ?? false) && !unfrozen,
+    unfreezeEta: unfreezeEta === undefined || unfrozen ? null : Number(unfreezeEta),
     recoveryEta: recoveryEta === undefined ? null : Number(recoveryEta),
     guardian: field(config, "guardian")?.address ?? POLICY.guardian,
     recovery: field(config, "recovery")?.address ?? POLICY.recovery,
@@ -68,6 +72,7 @@ const recorded: State = {
   pendingEta: 0,
   spentToday: 0n,
   frozen: false,
+  unfreezeEta: null,
   recoveryEta: null,
   guardian: POLICY.guardian,
   recovery: POLICY.recovery,
@@ -134,15 +139,15 @@ export function LivePolicy() {
     [
       "Vault",
       <span key="f" className={state.frozen ? "text-red" : "text-green"}>
-        {state.frozen ? "frozen by the guardian" : "open"}
+        {!state.frozen ? "open" : state.unfreezeEta ? `frozen until ${when(state.unfreezeEta)}` : "frozen by the guardian"}
       </span>,
-      "both keys unfreeze",
+      `both keys unfreeze after ${state.delayHours} h; a new freeze cancels it`,
     ],
     ["Guardian", shortAddr(state.guardian), "can freeze and veto, cannot move funds"],
     [
       "Recovery",
       state.recoveryEta === null ? "no new keys proposed" : <span key="r" className="text-accent">new keys from {when(state.recoveryEta)}</span>,
-      `${shortAddr(state.recovery)} proposes, current keys can cancel`,
+      `${shortAddr(state.recovery)} proposes; the keys cancel unless frozen, the guardian can veto`,
     ],
   ];
 

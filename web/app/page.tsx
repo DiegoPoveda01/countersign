@@ -163,11 +163,11 @@ export default function Home() {
                   </li>
                   <li>
                     <span className="text-text">A guardian can stop, never spend.</span> It freezes the vault and vetoes
-                    pending changes during those 24 hours.
+                    pending changes during those 24 hours. Unfreezing waits 24 hours too.
                   </li>
                   <li>
                     <span className="text-text">Lost keys are recoverable.</span> A recovery address proposes new keys;
-                    they install after the delay unless the current keys cancel.
+                    they install after the delay. While the vault is frozen, stolen keys cannot stop them.
                   </li>
                 </ul>
               </Reveal>

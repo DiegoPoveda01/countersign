@@ -1,23 +1,23 @@
-// Testnet run of sdk/scripts/demo.ts (19 Dec 2026), copied from evidence/testnet.json.
+// Testnet run of sdk/scripts/demo.ts (22 Dec 2026), copied from evidence/testnet.json.
 // `npm run verify` in sdk/ re-checks every value against the network.
 export const NETWORK = "testnet";
-export const VAULT_ID = "CAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2QQ7";
+export const VAULT_ID = "CCKZB2HGZBP4GPWC4BNMI5G4UHVJC6LERDRABOOZ4IY5UHFPSH3EP63K";
 // The vault WASM already uploaded to testnet; the sandbox deploys new vaults from it.
-export const WASM_HASH = "e3795bbc1b5f416d9446603bb060392f0c420605371be728eac4cd24053e2abd";
+export const WASM_HASH = "ef5f7c800c21533fb3ae866f2b7f2f51821c2d0bb08df1546f1e1eb3b6d77b48";
 
 export const txUrl = (hash: string) => `https://stellar.expert/explorer/${NETWORK}/tx/${hash}`;
 export const contractUrl = (id: string) => `https://stellar.expert/explorer/${NETWORK}/contract/${id}`;
 export const short = (s: string) => `${s.slice(0, 8)}…${s.slice(-4)}`;
 
 export const DEPOSITS = [
-  { customer: 1001, amount: "5.0000000", hash: "3f6b46674bab00b125f056197dd586cff6d91d2979b0f68c262ac426c10d1c9a" },
-  { customer: 1002, amount: "10.0000000", hash: "93968486c01eb5fd0faf6ee14cdd8fa76a78dbf79c0bbfaf394c210fdb2c5e62" },
-  { customer: 1003, amount: "3.0000000", hash: "b58361214c1e94e574f2e32daef0c99b1f43132b344610711768c627c70d0eb2" },
+  { customer: 1001, amount: "5.0000000", hash: "a9c57981bbe5a7c879fc99e82372509af11763e764e23c7c607664a0bc858782" },
+  { customer: 1002, amount: "10.0000000", hash: "74cd0486e666c2f72c95331b14c12c7f0e5b96b70806795136e14c8cea49cfe2" },
+  { customer: 1003, amount: "3.0000000", hash: "cb0eded0930662d6ec26168ab4e571885bf2e88406762f150cc938f190dd4d79" },
 ];
 
 export const HYBRID_WITHDRAWAL = {
   amount: "2.0000000",
-  hash: "7feac8e7da69dea50313f23d7cfbb7f7a398273a2cdde0a7edaab1f8e7322eea",
+  hash: "83087db1f7b7429e8bfbec95e16ecc584c08d20c20870efd636dc6f9c3bd9eb7",
 };
 
 // Policy set at deploy: 5 XLM a day, only the treasury, 24 h before any loosening applies.
@@ -31,12 +31,12 @@ export const POLICY = {
 
 // What the policy walkthrough did on chain, in order.
 export const ACTIONS = [
-  { what: "Allow a new destination", result: "pending 24 h", tone: "accent", hash: "909ac7186e9fbaa2c1a6aff5556fb37b50f3814e2cda28572b7e7c922f5b64d6" },
-  { what: "Guardian vetoes it", result: "removed", tone: "accent", hash: "a6665cc4330035bbad5b0da377206c14eb732dcc3bb6079a4b8b95abd6e22ece" },
-  { what: "Guardian freezes the vault", result: "frozen", tone: "accent", hash: "e1aff43abe28e6c113d43cf4314c748e172463855136cf74619e6a049cf723fe" },
-  { what: "Both keys unfreeze it", result: "open", tone: "green", hash: "e5eb8e27a7fa92d49f9bb6e13317482a410ff0fa2bac8414816e80a268e0c7b8" },
-  { what: "Recovery address proposes new keys", result: "pending 24 h", tone: "accent", hash: "61b7704f0cdbe1e351480fa53d30fe6e7be1bf8716d8bae735a2897282779d5d" },
-  { what: "Both keys cancel the recovery", result: "cancelled", tone: "green", hash: "15220fa030d8bcef9eae80cb45d14ab9306a2cb3fbc573281ffb80aefbfec702" },
+  { what: "Allow a new destination", result: "pending 24 h", tone: "accent", hash: "64a82bbeda35265455b3b40cca8715ac8f9641fe9002782fb7085dfebb14e762" },
+  { what: "Guardian vetoes it", result: "removed", tone: "accent", hash: "6e9013be596fbe1a597e64dcda24ace96a9079c892cf19ef880859d6e5983505" },
+  { what: "Guardian freezes the vault", result: "frozen", tone: "accent", hash: "ce756eeeaf031bcf0e776e1f82f4178111acae37b97043ca766ec10313960b63" },
+  { what: "Recovery address proposes new keys", result: "pending 24 h", tone: "accent", hash: "d97be58565715ba4522769c8f725c77684a45530cb84f17247d1b0c2e17e611d" },
+  { what: "Guardian vetoes the recovery", result: "cancelled", tone: "accent", hash: "e127c749d538c03a9707d0ba4b10ae7473796bf2e4c2b00dee94685cadb74620" },
+  { what: "Both keys ask to unfreeze", result: "open after 24 h", tone: "green", hash: "a1028669e9b6d348779f525d12c9cb16769203b64666b2066ac1972a47de5af4" },
 ] as const;
 
 // Refused in simulation, so nothing reached the ledger. Names are the vault's errors.
@@ -46,6 +46,8 @@ export const REFUSALS = [
   { what: "Both keys, destination still pending", amount: "1.0000000", error: "DestinationNotAllowed" },
   { what: "Both keys, vault frozen", amount: "1.0000000", error: "Frozen" },
   { what: "Install recovered keys before the delay", amount: "", error: "RecoveryNotReady" },
+  { what: "Both keys cancel the recovery while frozen", amount: "", error: "Frozen" },
+  { what: "Both keys unfreeze while a recovery waits", amount: "", error: "RecoveryPending" },
 ];
 
 export const SIZES = [
@@ -56,7 +58,7 @@ export const SIZES = [
 ];
 
 // First ledger of the run above; the live panel reads events from here on.
-export const START_LEDGER = 6327181;
+export const START_LEDGER = 6390178;
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 
@@ -64,9 +66,9 @@ export const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGC
 // its instance (config, frozen flag, signers, any pending recovery) and the
 // native asset's limit and today's spending.
 export const STATE_KEYS = {
-  instance: "AAAABgAAAAEQ26NO5bn0YRP/4Jf7zKx1e3oo45nSenalRtuuwZF7jQAAABQAAAAB",
-  limit: "AAAABgAAAAEQ26NO5bn0YRP/4Jf7zKx1e3oo45nSenalRtuuwZF7jQAAABAAAAABAAAAAgAAAA8AAAAFTGltaXQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
-  spent: "AAAABgAAAAEQ26NO5bn0YRP/4Jf7zKx1e3oo45nSenalRtuuwZF7jQAAABAAAAABAAAAAgAAAA8AAAAFU3BlbnQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
+  instance: "AAAABgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2RwAAABQAAAAB",
+  limit: "AAAABgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2RwAAABAAAAABAAAAAgAAAA8AAAAFTGltaXQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
+  spent: "AAAABgAAAAGVkOjmyF/DPsLgWsR03KHqkXlkiOIAudniMdocr5H2RwAAABAAAAABAAAAAgAAAA8AAAAFU3BlbnQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
 };
 
 // Mainnet run of sdk/scripts/mainnet.ts (19 Dec 2026), copied from evidence/mainnet.json.
