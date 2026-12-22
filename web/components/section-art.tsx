@@ -205,7 +205,7 @@ export function ReleaseArt() {
 /* ---------- The price of the second key ---------- */
 
 function CountUp({ to, on, delay }: { to: number; on: boolean; delay: number }) {
-  const [n, setN] = useState(0);
+  const [n, setN] = useState(to); // the real value in the static HTML; it counts up once seen
   useEffect(() => {
     if (!on) return;
     const c = animate(0, to, { duration: 1.4, delay, ease: EASE, onUpdate: (v) => setN(Math.round(v)) });
