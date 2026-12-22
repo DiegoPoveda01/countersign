@@ -7,8 +7,8 @@ name: refresh-testnet
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 12 27,28 12 *" # the 28th is a backup if the 27th fails
-    - cron: "12 22 22 12 *" # rehearsal, removed after it fires
+    # GitHub may delay or skip a slot; the ones after a successful run do nothing.
+    - cron: "17 12,15,18,21 27,28 12 *"
 
 permissions:
   contents: write
@@ -17,7 +17,24 @@ permissions:
 concurrency: refresh-testnet
 
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - id: check
+        run: |
+          made=$(jq -r .generatedAt evidence/testnet.json)
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [[ "$made" > "2026-12-27" ]]; then run=false; else run=true; fi
+          echo "evidence from $made, run: $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   demo:
+    needs: due
+    if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
