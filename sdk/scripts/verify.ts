@@ -1,6 +1,8 @@
-// Re-checks evidence/testnet.json against Stellar testnet. Needs no keys.
+// Re-checks evidence/testnet.json against Stellar testnet, or
+// evidence/mainnet.json against mainnet. Needs no keys and sends nothing.
 //
 //   cd sdk && npm install && npm run verify
+//   npm run verify -- mainnet
 //
 // 1. the vault runs the published WASM and stores the published keys and policy
 // 2. every deposit address decodes to (vault, customer id), and its tx paid the
@@ -12,14 +14,21 @@
 //    but none by the ML-DSA-65 key, is refused right now, in simulation
 //    (nothing is submitted)
 // 6. per-customer balances rebuilt from chain events match the deposits
+//
+// Mainnet runs the first contract version: its guardian and recovery address are
+// plain accounts, so 4 does not apply, and its run recorded no signature for 5.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { Address, Keypair, StrKey, TransactionBuilder, hash as sha256, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, Keypair, Networks, StrKey, TransactionBuilder, hash as sha256, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { SIZES, Vault, fromHex, generateKeys, hybridSigner, parseDepositAddress, reviewPrepared, tally, toHex, type WithdrawResult } from "../src/index.ts";
 
-const HORIZON = "https://horizon-testnet.stellar.org";
-const evidence = JSON.parse(readFileSync(new URL("../../evidence/testnet.json", import.meta.url), "utf8"));
-const vault = Vault.connect({ contractId: evidence.vault });
+const network = process.argv[2] ?? "testnet";
+if (network !== "testnet" && network !== "mainnet") throw new Error(`usage: npm run verify [-- mainnet], not "${network}"`);
+const mainnet = network === "mainnet";
+const HORIZON = mainnet ? "https://horizon.stellar.org" : "https://horizon-testnet.stellar.org";
+const chain = mainnet ? { rpcUrl: "https://mainnet.sorobanrpc.com", networkPassphrase: Networks.PUBLIC } : {};
+const evidence = JSON.parse(readFileSync(new URL(`../../evidence/${network}.json`, import.meta.url), "utf8"));
+const vault = Vault.connect({ contractId: evidence.vault, ...chain });
 
 let failed = 0;
 let skipped = 0;
@@ -93,7 +102,7 @@ await check("vault enforces the published policy (daily limit, treasury, guardia
     vault.policy(evidence.policy.asset),
     vault.allowedFrom(evidence.policy.treasury),
     vault.frozen(),
-    vault.unfreezeAt(),
+    mainnet ? null : vault.unfreezeAt(), // the first version has no delay on unfreezing
     vault.recovery(),
   ]);
   const ok =
@@ -109,18 +118,19 @@ await check("vault enforces the published policy (daily limit, treasury, guardia
   return ok ? `${Number(policy.limit) / 1e7} XLM a day, ${config.delay / 3600} h delay${state}` : false;
 });
 
-await check("guardian and recovery address each need Ed25519 and ML-DSA-65", async () => {
-  const roles = [evidence.policy.guardian, evidence.policy.recovery] as string[];
-  const same = await Promise.all(
-    roles.map(async (contractId) => {
-      const code = await vault.server.getContractWasmByContractId(contractId);
-      const { ed, pq } = await Vault.connect({ contractId }).signers();
-      const hash = createHash("sha256").update(code).digest("hex");
-      return hash === evidence.roleWasmHash && ed.length === SIZES.edPk && pq.length === SIZES.pqPk;
-    }),
-  );
-  return same.every(Boolean) && `both run countersign-role ${evidence.roleWasmHash.slice(0, 8)}`;
-});
+if (!mainnet)
+  await check("guardian and recovery address each need Ed25519 and ML-DSA-65", async () => {
+    const roles = [evidence.policy.guardian, evidence.policy.recovery] as string[];
+    const same = await Promise.all(
+      roles.map(async (contractId) => {
+        const code = await vault.server.getContractWasmByContractId(contractId);
+        const { ed, pq } = await Vault.connect({ contractId }).signers();
+        const hash = createHash("sha256").update(code).digest("hex");
+        return hash === evidence.roleWasmHash && ed.length === SIZES.edPk && pq.length === SIZES.pqPk;
+      }),
+    );
+    return same.every(Boolean) && `both run countersign-role ${evidence.roleWasmHash.slice(0, 8)}`;
+  });
 
 for (const d of evidence.deposits) {
   await check(`deposit ${d.customerId}: address belongs to the vault`, async () => {
@@ -138,12 +148,17 @@ const { policy, withdrawal, wasmHash, roleWasmHash } = evidence;
 const created = (wasm: string, address?: string) => (t: Done) =>
   "created" in t && t.wasm === wasm && (address === undefined || t.created === address);
 const onVault = (method: string, args: unknown[]) => (t: Done) => isCall(t, evidence.vault, method, args);
-const EXPECTED: Record<string, (t: Done) => boolean> = {
+const paid = (stroops: bigint) => (t: Done) => isCall(t, policy.asset, "transfer", [evidence.vault, policy.treasury, stroops]);
+const ON_MAINNET: Record<string, (t: Done) => boolean> = {
+  deploy: created(wasmHash, evidence.vault),
+  "withdraw 0.5 XLM to treasury": paid(5_000_000n),
+  "withdraw 0.9 XLM to treasury (within the limit)": paid(9_000_000n),
+};
+const ON_TESTNET: Record<string, (t: Done) => boolean> = {
   "deploy guardian": created(roleWasmHash),
   "deploy recovery": created(roleWasmHash),
   deploy: created(wasmHash, evidence.vault),
-  "withdraw 2 XLM to treasury": (t) =>
-    isCall(t, policy.asset, "transfer", [evidence.vault, policy.treasury, 20_000_000n]) && withdrawal.to === policy.treasury,
+  "withdraw 2 XLM to treasury": (t) => paid(20_000_000n)(t) && withdrawal.to === policy.treasury,
   "allow outsider (pending 24 h)": onVault("allow", [ANY]),
   "guardian veto": onVault("veto", [ANY]),
   "guardian freeze": onVault("freeze", []),
@@ -155,10 +170,27 @@ const EXPECTED: Record<string, (t: Done) => boolean> = {
   "deploy new recovery": created(roleWasmHash, policy.recovery),
   "replace the recovery address": onVault("replace_recovery", [policy.recovery]),
 };
+const EXPECTED = mainnet ? ON_MAINNET : ON_TESTNET;
 for (const name of Object.keys(EXPECTED))
   if (!evidence.actions.some((a: { name: string }) => a.name === name)) await check(`${name}: recorded`, async () => false);
 for (const a of evidence.actions as { name: string; hash: string }[]) {
   await check(`${a.name}: tx ${a.hash.slice(0, 8)} did that`, async () => EXPECTED[a.name]?.(await decodeTx(a.hash)) ?? false);
+}
+
+if (mainnet) {
+  const { asset, dailyLimit, setLimit, deposit, withdrawal: out } = evidence.usdc;
+  await check(`USDC limit of ${Number(dailyLimit) / 1e7} a day: tx ${setLimit.slice(0, 8)} set it`, async () =>
+    onVault("set_limit", [asset, BigInt(dailyLimit)])(await decodeTx(setLimit)),
+  );
+  await check(`USDC deposit ${deposit.customerId}: tx ${deposit.hash.slice(0, 8)} paid ${Number(deposit.amount) / 1e7} USDC to it`, async () =>
+    isCall(await decodeTx(deposit.hash), asset, "transfer", [ANY, deposit.address, BigInt(deposit.amount)]),
+  );
+  await check(`USDC withdrawal: tx ${out.hash.slice(0, 8)} paid ${Number(out.amount) / 1e7} USDC to the treasury`, async () => {
+    // Signed ahead and submitted by a scheduled workflow once the vault's delay ends.
+    if ((await fetch(`${HORIZON}/transactions/${out.hash}`)).status === 404)
+      return { skip: `signed ahead, valid from ${new Date(out.validFrom * 1000).toISOString()}, not on the ledger yet` };
+    return isCall(await decodeTx(out.hash), asset, "transfer", [evidence.vault, policy.treasury, BigInt(out.amount)]);
+  });
 }
 
 /** The refusal a bad signature gives. Any other failure (network, policy) is not the point being checked. */
@@ -171,20 +203,21 @@ function badSignature(r: WithdrawResult): string | false {
 const payer = Keypair.fromPublicKey(evidence.withdrawal.to);
 const probe = { to: payer.publicKey(), amount: 1n, feePayer: payer };
 
-await check("withdrawal signed by the vault's real Ed25519 key alone is refused now", async () => {
-  const { request, ed } = evidence.ed25519Only;
-  const latest = (await vault.server.getLatestLedger()).sequence;
-  if (request.validUntil <= latest) return { skip: "the recorded signature has expired; npm run demo makes a new one" };
-  // The Ed25519 half is genuine: made by the key the vault stores, over this exact withdrawal.
-  const review = await reviewPrepared(request);
-  const [payload] = review.payloads;
-  if (review.contract !== policy.asset || review.transfer?.from !== evidence.vault || review.transfer?.to !== policy.treasury) return false;
-  const signature = fromHex(ed[0]);
-  const vaultKey = Keypair.fromPublicKey(StrKey.encodeEd25519PublicKey((await vault.signers()).ed));
-  if (request.vault !== evidence.vault || !vaultKey.verify(payload, signature)) return false;
-  const r = await vault.submitPrepared(request, [{ ed: signature, pq: new Uint8Array(SIZES.pqSig) }], payer);
-  return badSignature(r) && `its signature is valid; ${badSignature(r)}`;
-});
+if (!mainnet)
+  await check("withdrawal signed by the vault's real Ed25519 key alone is refused now", async () => {
+    const { request, ed } = evidence.ed25519Only;
+    const latest = (await vault.server.getLatestLedger()).sequence;
+    if (request.validUntil <= latest) return { skip: "the recorded signature has expired; npm run demo makes a new one" };
+    // The Ed25519 half is genuine: made by the key the vault stores, over this exact withdrawal.
+    const review = await reviewPrepared(request);
+    const [payload] = review.payloads;
+    if (review.contract !== policy.asset || review.transfer?.from !== evidence.vault || review.transfer?.to !== policy.treasury) return false;
+    const signature = fromHex(ed[0]);
+    const vaultKey = Keypair.fromPublicKey(StrKey.encodeEd25519PublicKey((await vault.signers()).ed));
+    if (request.vault !== evidence.vault || !vaultKey.verify(payload, signature)) return false;
+    const r = await vault.submitPrepared(request, [{ ed: signature, pq: new Uint8Array(SIZES.pqSig) }], payer);
+    return badSignature(r) && `its signature is valid; ${badSignature(r)}`;
+  });
 
 await check("withdrawal signed with the wrong pair of keys is refused now", async () => {
   const r = await vault.withdraw({ ...probe, signer: hybridSigner(generateKeys()) });

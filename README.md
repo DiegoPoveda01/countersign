@@ -50,6 +50,7 @@ No keys needed. This re-reads the vault, its code, its policy and every recorded
 
 ```bash
 cd sdk && npm install && npm run verify
+npm run verify -- mainnet   # the same for the mainnet run below; read-only
 ```
 
 ```
