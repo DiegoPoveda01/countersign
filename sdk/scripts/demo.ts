@@ -142,6 +142,7 @@ if ((await vault.allowedFrom(outsider)) !== null) throw new Error("veto did not 
 step("guardian freezes the vault");
 done("guardian freeze", await vault.freeze(guardian));
 refused("both keys while frozen", await vault.withdraw({ to: treasury, amount: XLM, signer, feePayer: payer }));
+refused("both keys allow a destination while frozen", await vault.allow(outsider, signer, payer));
 
 // ---- Recovery ------------------------------------------------------------------
 
@@ -168,6 +169,11 @@ const nextGuardian = await role("new guardian", generateKeys());
 done("replace the guardian", await vault.replaceGuardian(nextGuardian.contract, signer, recovery));
 if ((await vault.config()).guardian !== nextGuardian.contract) throw new Error("the guardian was not replaced");
 
+step("the vault's keys and the guardian together replace the recovery address");
+const nextRecovery = await role("new recovery", generateKeys());
+done("replace the recovery address", await vault.replaceRecovery(nextRecovery.contract, signer, nextGuardian));
+if ((await vault.config()).recovery !== nextRecovery.contract) throw new Error("the recovery address was not replaced");
+
 // What a quantum attacker could make: a withdrawal the vault's real Ed25519 key
 // signed. `npm run verify` checks that signature and that the vault still
 // refuses it. Useless to anyone: the ML-DSA-65 half is missing.
@@ -192,7 +198,7 @@ const evidence = {
     delaySeconds: DELAY,
     treasury,
     guardian: nextGuardian.contract,
-    recovery: recovery.contract,
+    recovery: nextRecovery.contract,
   },
   deposits,
   withdrawal: { to: treasury, amount: (2n * XLM).toString(), ...release },

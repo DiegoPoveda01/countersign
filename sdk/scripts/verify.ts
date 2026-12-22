@@ -2,11 +2,11 @@
 //
 //   cd sdk && npm install && npm run verify
 //
-// 1. the vault contract exists and stores the published signer keys and policy
-// 2. every deposit address decodes to (vault, customer id) and its tx succeeded
-// 3. every recorded action succeeded: the hybrid withdrawal, the pending
-//    destination, the guardian's veto and freeze, the recovery proposal, the
-//    guardian's veto of it, the delayed unfreeze and the guardian's replacement
+// 1. the vault runs the published WASM and stores the published keys and policy
+// 2. every deposit address decodes to (vault, customer id), and its tx paid the
+//    recorded amount to it
+// 3. every recorded action succeeded and is what its name says: the contract,
+//    function and arguments are decoded from the signed transaction
 // 4. the guardian and the recovery address are contracts that need both keys
 // 5. a withdrawal carrying a valid signature by the vault's own Ed25519 key,
 //    but none by the ML-DSA-65 key, is refused right now, in simulation
@@ -14,8 +14,8 @@
 // 6. per-customer balances rebuilt from chain events match the deposits
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { SIZES, Vault, fromHex, generateKeys, hybridSigner, parseDepositAddress, reviewPrepared, tally, toHex } from "../src/index.ts";
+import { Address, Keypair, StrKey, TransactionBuilder, hash as sha256, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { SIZES, Vault, fromHex, generateKeys, hybridSigner, parseDepositAddress, reviewPrepared, tally, toHex, type WithdrawResult } from "../src/index.ts";
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 const evidence = JSON.parse(readFileSync(new URL("../../evidence/testnet.json", import.meta.url), "utf8"));
@@ -39,13 +39,47 @@ const check = async (label: string, fn: () => Promise<boolean | string | { skip:
   }
 };
 
-const txSucceeded = async (hash: string) => {
+/** What a successful transaction did, decoded from its envelope: a call, or a contract it created. */
+type Done = { contract: string; method: string; args: unknown[] } | { created: string; wasm: string };
+
+async function decodeTx(hash: string): Promise<Done> {
   const res = await fetch(`${HORIZON}/transactions/${hash}`);
   if (!res.ok) throw new Error(`horizon ${res.status}`);
-  return (await res.json()).successful === true;
-};
+  const tx = (await res.json()) as { successful: boolean; envelope_xdr: string };
+  if (!tx.successful) throw new Error("the transaction failed on chain");
+  const parsed = TransactionBuilder.fromXDR(tx.envelope_xdr, vault.networkPassphrase);
+  const [op] = parsed.operations;
+  if (parsed.operations.length !== 1 || op.type !== "invokeHostFunction") throw new Error("not a contract call");
+  const fn = op.func;
+  if (fn.type === "hostFunctionTypeInvokeContract") {
+    const c = fn.invokeContract;
+    return { contract: Address.fromScAddress(c.contractAddress).toString(), method: c.functionName.toString(), args: c.args.map(scValToNative) };
+  }
+  if (fn.type === "hostFunctionTypeCreateContractV2") {
+    const { contractIdPreimage, executable } = fn.createContractV2;
+    if (executable.type !== "contractExecutableWasm") throw new Error("not a WASM contract");
+    const id = xdr.HashIdPreimage.envelopeTypeContractId(
+      new xdr.HashIdPreimageContractId({ networkId: sha256(Buffer.from(vault.networkPassphrase)), contractIdPreimage }),
+    );
+    return { created: StrKey.encodeContract(sha256(id.toXDR())), wasm: toHex(executable.wasmHash.toXDR()) };
+  }
+  throw new Error(`unexpected ${fn.type}`);
+}
+
+const ANY = Symbol("any argument");
+const isCall = (t: Done, contract: string, method: string, args: unknown[]) =>
+  "method" in t &&
+  t.contract === contract &&
+  t.method === method &&
+  t.args.length === args.length &&
+  args.every((a, i) => a === ANY || a === t.args[i]);
 
 console.log(`vault ${evidence.vault} on ${evidence.network}\n`);
+
+await check("vault runs the published WASM", async () => {
+  const code = await vault.server.getContractWasmByContractId(evidence.vault);
+  return createHash("sha256").update(code).digest("hex") === evidence.wasmHash && evidence.wasmHash.slice(0, 8);
+});
 
 await check("vault stores the published Ed25519 and ML-DSA-65 keys", async () => {
   const s = await vault.signers();
@@ -93,11 +127,43 @@ for (const d of evidence.deposits) {
     const p = parseDepositAddress(d.address);
     return p.vaultId === evidence.vault && p.customerId === BigInt(d.customerId);
   });
-  await check(`deposit ${d.customerId}: tx ${d.hash.slice(0, 8)} succeeded`, () => txSucceeded(d.hash));
+  await check(`deposit ${d.customerId}: tx ${d.hash.slice(0, 8)} paid ${Number(d.amount) / 1e7} XLM to it`, async () => {
+    const t = await decodeTx(d.hash);
+    return isCall(t, evidence.policy.asset, "transfer", [ANY, d.address, BigInt(d.amount)]);
+  });
 }
 
+// What each recorded action must be on chain. An unknown name fails.
+const { policy, withdrawal, wasmHash, roleWasmHash } = evidence;
+const created = (wasm: string, address?: string) => (t: Done) =>
+  "created" in t && t.wasm === wasm && (address === undefined || t.created === address);
+const onVault = (method: string, args: unknown[]) => (t: Done) => isCall(t, evidence.vault, method, args);
+const EXPECTED: Record<string, (t: Done) => boolean> = {
+  "deploy guardian": created(roleWasmHash),
+  "deploy recovery": created(roleWasmHash),
+  deploy: created(wasmHash, evidence.vault),
+  "withdraw 2 XLM to treasury": (t) =>
+    isCall(t, policy.asset, "transfer", [evidence.vault, policy.treasury, 20_000_000n]) && withdrawal.to === policy.treasury,
+  "allow outsider (pending 24 h)": onVault("allow", [ANY]),
+  "guardian veto": onVault("veto", [ANY]),
+  "guardian freeze": onVault("freeze", []),
+  "start recovery (pending 24 h)": onVault("start_recovery", [ANY]),
+  "guardian vetoes the recovery": onVault("veto", [ANY]),
+  "unfreeze (pending 24 h)": onVault("unfreeze", []),
+  "deploy new guardian": created(roleWasmHash, policy.guardian),
+  "replace the guardian": onVault("replace_guardian", [policy.guardian]),
+  "deploy new recovery": created(roleWasmHash, policy.recovery),
+  "replace the recovery address": onVault("replace_recovery", [policy.recovery]),
+};
+for (const name of Object.keys(EXPECTED))
+  if (!evidence.actions.some((a: { name: string }) => a.name === name)) await check(`${name}: recorded`, async () => false);
 for (const a of evidence.actions as { name: string; hash: string }[]) {
-  await check(`${a.name}: tx ${a.hash.slice(0, 8)} succeeded`, () => txSucceeded(a.hash));
+  await check(`${a.name}: tx ${a.hash.slice(0, 8)} did that`, async () => EXPECTED[a.name]?.(await decodeTx(a.hash)) ?? false);
+}
+
+/** The refusal a bad signature gives. Any other failure (network, policy) is not the point being checked. */
+function badSignature(r: WithdrawResult): string | false {
+  return !r.ok && !r.error && /Error\(Auth, InvalidAction\)/.test(r.reason) && r.reason.split("\n")[0].slice(0, 60);
 }
 
 // Simulation needs an existing source account but no signature: a public key
@@ -110,20 +176,25 @@ await check("withdrawal signed by the vault's real Ed25519 key alone is refused 
   const latest = (await vault.server.getLatestLedger()).sequence;
   if (request.validUntil <= latest) return { skip: "the recorded signature has expired; npm run demo makes a new one" };
   // The Ed25519 half is genuine: made by the key the vault stores, over this exact withdrawal.
-  const [payload] = (await reviewPrepared(request)).payloads;
+  const review = await reviewPrepared(request);
+  const [payload] = review.payloads;
+  if (review.contract !== policy.asset || review.transfer?.from !== evidence.vault || review.transfer?.to !== policy.treasury) return false;
   const signature = fromHex(ed[0]);
   const vaultKey = Keypair.fromPublicKey(StrKey.encodeEd25519PublicKey((await vault.signers()).ed));
   if (request.vault !== evidence.vault || !vaultKey.verify(payload, signature)) return false;
   const r = await vault.submitPrepared(request, [{ ed: signature, pq: new Uint8Array(SIZES.pqSig) }], payer);
-  return r.ok ? false : `its signature is valid; ${r.reason.split("\n")[0].slice(0, 60)}`;
+  return badSignature(r) && `its signature is valid; ${badSignature(r)}`;
 });
 
 await check("withdrawal signed with the wrong pair of keys is refused now", async () => {
   const r = await vault.withdraw({ ...probe, signer: hybridSigner(generateKeys()) });
-  return r.ok ? false : r.reason.split("\n")[0].slice(0, 60);
+  return badSignature(r);
 });
 
-await check("vault balance", async () => `${Number(await vault.balance()) / 1e7} XLM`);
+await check("vault still holds what the run left in it", async () => {
+  const balance = await vault.balance(); // anyone can deposit, so it may hold more
+  return balance >= BigInt(evidence.balanceAfter) && `${Number(balance) / 1e7} XLM`;
+});
 
 // Rebuild per-customer balances from the asset contract's events alone.
 await check("per-customer deposits rebuilt from chain events match the evidence", async () => {

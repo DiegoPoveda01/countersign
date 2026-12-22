@@ -1,98 +1,106 @@
 {
   "network": "testnet",
-  "generatedAt": "2026-12-22T22:14:54.249Z",
-  "vault": "CC6FCAIG5K4YOC7T4IDLS3BWG5ME5OHUAK24PJEQCFWXHZAVHD6CFYMR",
-  "deployLedger": 6390795,
-  "wasmHash": "be9bfd335d2c7d87cc60ba8a43be751f4f041be5fce7daea816ba23034ca4a26",
+  "generatedAt": "2026-12-22T23:12:30.500Z",
+  "vault": "CBV575MMVYQWCWFEW2YJYEIL2EHAUHQABTG73XZ5ZA7WZ72LR7UM2QPK",
+  "deployLedger": 6391482,
+  "wasmHash": "5b145caed297225ee7e9da37fea7e8f3f12cab4f1ce1e32a8f9ca6a01bcc78ee",
   "roleWasmHash": "8b3c8357d706687e5338ecbb4584668b12f5d0ef916aae63385438652af7fe20",
   "signers": {
-    "ed25519": "48ea124fc70406df2b999a02999741f1ffac9d8d88b70d330eb4e4edccfc3ac9",
-    "mlDsa65Sha256": "23789464d6b2a2ed8f10ec24a9791df5eb0ec31fa313640167c688cee876d271"
+    "ed25519": "c64c5eb9db90af1f899e62be8f69b0579ca8e2c4293ca9d7d9328406aa11dd9a",
+    "mlDsa65Sha256": "5d2143fa1665b09d3d2e7f1b3eaf8de9ca550cc9a77a8636673a0bedba91c14e"
   },
   "policy": {
     "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
     "dailyLimit": "50000000",
     "delaySeconds": 86400,
-    "treasury": "GAJGL5FR5CZOVTXSALZFC5LWQ6NEDYHHCTOCQJT32HPYLSOVX2QESEQF",
-    "guardian": "CBVXYCO4V7XP5P433ES5W6DN2G6YZH4O46HHZPMC25NBRYXAISNMO72D",
-    "recovery": "CBW46U74GDF3CGGRACJL577KUCZZAJZLMZOWMNMNURIBQPPRDSKZZ3VQ"
+    "treasury": "GBENJM2HYQ2L7MZKQW3LNHX6EAMAHO3C33GMEHAJDSKYQMWKJ6I4R5AL",
+    "guardian": "CBGU3YBATWWOGYQ3KR2XXLKYSKTDR33LABC765NG66II7XKFL67PYGAL",
+    "recovery": "CBHUU2AGOY3UDN5VFRSOE6RWTTTLGU4WY3FD6VEA2QGDZGTFC3TVND4V"
   },
   "deposits": [
     {
       "customerId": "1001",
-      "address": "WC6FCAIG5K4YOC7T4IDLS3BWG5ME5OHUAK24PJEQCFWXHZAVHD6CEAAAAAAAAAAD5GPYW",
+      "address": "WBV575MMVYQWCWFEW2YJYEIL2EHAUHQABTG73XZ5ZA7WZ72LR7UM2AAAAAAAAAAD5EZSQ",
       "amount": "50000000",
-      "hash": "e5c93deaf71166eb301c1af9f5afe8c955d2c91328bed52049f77cfae02b90a1"
+      "hash": "8cb682ba73483068d140bec02c319437d2a12788d433a2adb856af655a0271ee"
     },
     {
       "customerId": "1002",
-      "address": "WC6FCAIG5K4YOC7T4IDLS3BWG5ME5OHUAK24PJEQCFWXHZAVHD6CEAAAAAAAAAAD5L6LW",
+      "address": "WBV575MMVYQWCWFEW2YJYEIL2EHAUHQABTG73XZ5ZA7WZ72LR7UM2AAAAAAAAAAD5JIBQ",
       "amount": "100000000",
-      "hash": "f0275ca735332aa713d50db0cf466fdf5acde3f844b7e84fc9803a9061f2a8e0"
+      "hash": "a1748363c3f42df1a9452f2b5be9308f513b49d54bebfe006d64b89e83d815b8"
     },
     {
       "customerId": "1003",
-      "address": "WC6FCAIG5K4YOC7T4IDLS3BWG5ME5OHUAK24PJEQCFWXHZAVHD6CEAAAAAAAAAAD5PO2W",
+      "address": "WBV575MMVYQWCWFEW2YJYEIL2EHAUHQABTG73XZ5ZA7WZ72LR7UM2AAAAAAAAAAD5NYQQ",
       "amount": "30000000",
-      "hash": "d4f0f72f34bd6c451a5002ee590086e3d16c106593ce4bb72793d8fec55c1698"
+      "hash": "1c1e2f6923f0812b8d16e7f6d1f1c34d0b413aad159d93bec7dd1d931f90a768"
     }
   ],
   "withdrawal": {
-    "to": "GAJGL5FR5CZOVTXSALZFC5LWQ6NEDYHHCTOCQJT32HPYLSOVX2QESEQF",
+    "to": "GBENJM2HYQ2L7MZKQW3LNHX6EAMAHO3C33GMEHAJDSKYQMWKJ6I4R5AL",
     "amount": "20000000",
     "ok": true,
-    "hash": "5121fa291e20c5910dbed52532305e987106ac30364c65258bd6f0b3cab29fe3",
+    "hash": "a32ea0fb46ad9afc2da2e3b77685de1edf8b88f4dc09d30e8a8119a8b5de76fe",
     "envelopeBytes": 4692,
-    "cpuInstructions": 4819033
+    "cpuInstructions": 4838109
   },
   "actions": [
     {
       "name": "deploy guardian",
-      "hash": "2c33449d0d1b7996d7ff533ba5bf4f33d2e583079ccfca694290c28836b825f9"
+      "hash": "49ab82e07d5faa508506bc8c1fc54bb98f96a966febaebb82d559ddfc1143dfb"
     },
     {
       "name": "deploy recovery",
-      "hash": "33e32d3ef765b4023c96013025ce38c2e7139ad70b4344cf1ec5a59cf005cc8e"
+      "hash": "5d2c83091c4b61a1100fff95272580ef0867365c8dee46cbc5fb857d02208cd6"
     },
     {
       "name": "deploy",
-      "hash": "1e28d79a107ad10261aa7b0536b5d8851b20c7ebf1aba9d4c4a48bee23d68052"
+      "hash": "fbd3919d8a97abb9310b0cc074b9e0ba929cb62f38ba2c89caf43d1383b95cb9"
     },
     {
       "name": "withdraw 2 XLM to treasury",
-      "hash": "5121fa291e20c5910dbed52532305e987106ac30364c65258bd6f0b3cab29fe3"
+      "hash": "a32ea0fb46ad9afc2da2e3b77685de1edf8b88f4dc09d30e8a8119a8b5de76fe"
     },
     {
       "name": "allow outsider (pending 24 h)",
-      "hash": "a38687ce451ea302b9a0e4d385fbf870b0305e92ef86dbe3212304506d10c824"
+      "hash": "5c3f6f2e61b6d3fa69ac049e193a39ac5fd09173cf9ad8521544dea814378a6a"
     },
     {
       "name": "guardian veto",
-      "hash": "8885ae9c1cba9b769e9134cb82906a816f2bccea7f37f8dd223cbcde233cabe3"
+      "hash": "e351681dc089ebee1f3369b9114d7ac749f4c08793d1c345959237d8739577bc"
     },
     {
       "name": "guardian freeze",
-      "hash": "c7f13769f4a6ef07c2ef8122fc75a0bd69c2f382376d4206959c89b79c2318de"
+      "hash": "8552a2b17a35fcc3ccedcec86d7a8f234e34031e7548d6cd071858467659d3ca"
     },
     {
       "name": "start recovery (pending 24 h)",
-      "hash": "ba0bc1abfafd7a084432f1c2831696fed542527e5bdf4c7b90976ad0c122dfad"
+      "hash": "7ae4e46a782edd86d8437c0cff322cdda501dc8c60d3c3ed0d7126f0406d6ea7"
     },
     {
       "name": "guardian vetoes the recovery",
-      "hash": "482be09e47bc918663ff848745eb6f7123238b628f34ca814e769729ad2feccb"
+      "hash": "3553ad06004e3c247e7d9e21c23f758511c39b2109695cda1f9697eae93bb958"
     },
     {
       "name": "unfreeze (pending 24 h)",
-      "hash": "7f53cfaa9f2eca665cb536f230867a45484c265ae2249c11c138f766fe75569d"
+      "hash": "8fcf0c1f57e48ddd69debc099accbfbe6e8fb9fe7ab113f78f74673f06c5e5f7"
     },
     {
       "name": "deploy new guardian",
-      "hash": "e7355183a7b80c2a1bda01f35a9dd9f7c6ca4808f3b2a9d353436f29465d4b2a"
+      "hash": "be44667c860ac2ea5bd68abd8a7faebb71a6f949917c65d31bbaa51fc75c14ec"
     },
     {
       "name": "replace the guardian",
-      "hash": "3f5708bf6960c7a383b2aad9ddd8babeaf5822650e86537d7764d9f07254d8c9"
+      "hash": "96a175a262f0e4a00fb8718a5b810cfc6a529d975c01fea063da325817e560da"
+    },
+    {
+      "name": "deploy new recovery",
+      "hash": "396bde03bc6bffaa263b5e4e85527adc1d59dfa3bb82d224a72912d5ea1eb5b4"
+    },
+    {
+      "name": "replace the recovery address",
+      "hash": "fc997e37495559b8172f97854514a8d85372c5f25be5214117c231f4b0af255f"
     }
   ],
   "refusals": [
@@ -121,6 +129,10 @@
       "error": "Frozen"
     },
     {
+      "name": "both keys allow a destination while frozen",
+      "error": "Frozen"
+    },
+    {
       "name": "recovery's Ed25519 key alone",
       "error": "HostError: Error(Auth, InvalidAction)"
     },
@@ -140,34 +152,34 @@
   "ed25519Only": {
     "request": {
       "network": "Test SDF Network ; September 2015",
-      "vault": "CC6FCAIG5K4YOC7T4IDLS3BWG5ME5OHUAK24PJEQCFWXHZAVHD6CFYMR",
+      "vault": "CBV575MMVYQWCWFEW2YJYEIL2EHAUHQABTG73XZ5ZA7WZ72LR7UM2QPK",
       "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
       "method": "transfer",
       "args": [
-        "AAAAEgAAAAG8UQEG6rmHC/PiBrlsNjdYTrj0ArXHpJARbXPkFTj8Ig==",
-        "AAAAEgAAAAAAAAAAEmX0seiy6s7yAvJRdXaHmkHg5xTcKCZ70d+FydW+oEk=",
+        "AAAAEgAAAAFr3/WMriFhWKS2sJwRC9EOCh4ADM393z3IP2z/S4/ozQ==",
+        "AAAAEgAAAAAAAAAASNSzR8Q0v7Mqhba2nv4gGAO7Yt7MwhwJHJWIMspPkcg=",
         "AAAACgAAAAAAAAAAAAAAAAAAAAE="
       ],
-      "feePayer": "GAJGL5FR5CZOVTXSALZFC5LWQ6NEDYHHCTOCQJT32HPYLSOVX2QESEQF",
-      "validUntil": 7390807,
+      "feePayer": "GBENJM2HYQ2L7MZKQW3LNHX6EAMAHO3C33GMEHAJDSKYQMWKJ6I4R5AL",
+      "validUntil": 7391498,
       "entries": [
-        "AAAAAgAAAAG8UQEG6rmHC/PiBrlsNjdYTrj0ArXHpJARbXPkFTj8Im9eUelUHOcqAHDGVwAAAAEAAAAAAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAACHRyYW5zZmVyAAAAAwAAABIAAAABvFEBBuq5hwvz4ga5bDY3WE649AK1x6SQEW1z5BU4/CIAAAASAAAAAAAAAAASZfSx6LLqzvIC8lF1doeaQeDnFNwoJnvR34XJ1b6gSQAAAAoAAAAAAAAAAAAAAAAAAAABAAAAAA=="
+        "AAAAAgAAAAFr3/WMriFhWKS2sJwRC9EOCh4ADM393z3IP2z/S4/ozUmROVRypJtBAHDJCgAAAAEAAAAAAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAACHRyYW5zZmVyAAAAAwAAABIAAAABa9/1jK4hYViktrCcEQvRDgoeAAzN/d89yD9s/0uP6M0AAAASAAAAAAAAAABI1LNHxDS/syqFtrae/iAYA7ti3szCHAkclYgyyk+RyAAAAAoAAAAAAAAAAAAAAAAAAAABAAAAAA=="
       ],
       "payloads": [
-        "24ccd3e64cb469f6c8266d6b10f1f32fefe90f047f23bc9816ecfa10269d84f9"
+        "7f79444436e5f9d5499d3a41ffe2f2e64890f3dd93f96f8718c5065b59318946"
       ]
     },
     "ed": [
-      "0ab281569cef3622a9d30c844d9b0a11528be135fc4f136c4d46df9ef6a59c4c011222fb2e3f7b09d91a0d1c55bd0f28923a25373a2bbf242de72d9de844440e"
+      "4573510924437e8b6c7e794021a62b6ddd665cb5030881fd17b5a35d8eac1726e35d32f386f05219d8757e192e754b0598c8609ca1ccc1e089920db85fc07d0e"
     ]
   },
   "balanceAfter": "160000000",
   "web": {
-    "vaultTopic": "AAAAEgAAAAG8UQEG6rmHC/PiBrlsNjdYTrj0ArXHpJARbXPkFTj8Ig==",
+    "vaultTopic": "AAAAEgAAAAFr3/WMriFhWKS2sJwRC9EOCh4ADM393z3IP2z/S4/ozQ==",
     "stateKeys": {
-      "instance": "AAAABgAAAAG8UQEG6rmHC/PiBrlsNjdYTrj0ArXHpJARbXPkFTj8IgAAABQAAAAB",
-      "limit": "AAAABgAAAAG8UQEG6rmHC/PiBrlsNjdYTrj0ArXHpJARbXPkFTj8IgAAABAAAAABAAAAAgAAAA8AAAAFTGltaXQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
-      "spent": "AAAABgAAAAG8UQEG6rmHC/PiBrlsNjdYTrj0ArXHpJARbXPkFTj8IgAAABAAAAABAAAAAgAAAA8AAAAFU3BlbnQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ=="
+      "instance": "AAAABgAAAAFr3/WMriFhWKS2sJwRC9EOCh4ADM393z3IP2z/S4/ozQAAABQAAAAB",
+      "limit": "AAAABgAAAAFr3/WMriFhWKS2sJwRC9EOCh4ADM393z3IP2z/S4/ozQAAABAAAAABAAAAAgAAAA8AAAAFTGltaXQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ==",
+      "spent": "AAAABgAAAAFr3/WMriFhWKS2sJwRC9EOCh4ADM393z3IP2z/S4/ozQAAABAAAAABAAAAAgAAAA8AAAAFU3BlbnQAAAAAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAAQ=="
     }
   }
 }

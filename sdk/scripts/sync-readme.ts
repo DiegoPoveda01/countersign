@@ -8,6 +8,9 @@ const root = new URL("../../", import.meta.url);
 const before = JSON.parse(execFileSync("git", ["show", "HEAD:evidence/testnet.json"], { cwd: root, encoding: "utf8" }));
 const after = JSON.parse(readFileSync(new URL("evidence/testnet.json", root), "utf8"));
 
+type Action = { name: string; hash: string };
+// Steps are matched by name, so a demo with a new step still syncs the rest.
+const steps: string[] = before.actions.map((a: Action) => a.name);
 const ids = (e: typeof before): string[] => [
   e.vault,
   e.wasmHash,
@@ -15,10 +18,10 @@ const ids = (e: typeof before): string[] => [
   e.policy.guardian,
   e.policy.recovery,
   ...e.deposits.flatMap((d: { address: string; hash: string }) => [d.address, d.hash]),
-  ...e.actions.map((a: { hash: string }) => a.hash),
+  ...steps.map((name) => e.actions.find((a: Action) => a.name === name)?.hash ?? ""),
 ];
 const [from, to] = [ids(before), ids(after)];
-if (from.length !== to.length) throw new Error("the demo's steps changed: update README.md by hand");
+if (from.length !== to.length || to.includes("")) throw new Error("the demo's steps changed: update README.md by hand");
 
 let readme = readFileSync(new URL("README.md", root), "utf8");
 from.forEach((old, i) => {
