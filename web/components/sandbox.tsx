@@ -9,11 +9,12 @@ import {
   generateKeys,
   hybridSigner,
   publicKeys,
+  type HybridRole,
   type VaultKeys,
   type WithdrawResult,
   VAULT_ERRORS,
 } from "countersign-vault-sdk";
-import { WASM_HASH, contractUrl, short, txUrl } from "@/lib/evidence";
+import { ROLE_WASM_HASH, WASM_HASH, contractUrl, short, txUrl } from "@/lib/evidence";
 
 // A vault of your own on testnet, made in this tab. The keys are generated
 // here and never leave it; the accounts are funded by friendbot.
@@ -22,7 +23,7 @@ const XLM = 10_000_000n;
 
 // `at` is the button a line belongs to; the setup lines have none. `raw` is what the RPC answered.
 type Line = { label: string; state: "run" | "ok" | "no" | "error"; detail?: string; hash?: string; raw?: string; at?: number };
-type Ctx = { vault: Vault; keys: VaultKeys; payer: Keypair; treasury: string; outsider: string };
+type Ctx = { vault: Vault; keys: VaultKeys; guardian: HybridRole; payer: Keypair; treasury: string; outsider: string };
 type Outcome = { result: WithdrawResult; before?: { label: string; hash: string } };
 
 const ATTACKS: { label: string; run: (c: Ctx) => Promise<Outcome> }[] = [
@@ -45,7 +46,7 @@ const ATTACKS: { label: string; run: (c: Ctx) => Promise<Outcome> }[] = [
   {
     label: "Guardian freezes the vault, then steal both keys again",
     run: async (c) => {
-      const freeze = await c.vault.freeze(c.payer);
+      const freeze = await c.vault.freeze(c.guardian);
       if (!freeze.ok) return { result: freeze };
       const result = await c.vault.withdraw({ to: c.treasury, amount: 10n * XLM, signer: hybridSigner(c.keys), feePayer: c.payer });
       return { result, before: { label: "Guardian froze the vault", hash: freeze.hash } };
@@ -111,17 +112,27 @@ export default function Sandbox() {
       const keys = await step("Ed25519 and ML-DSA-65 keys made in this tab", async () => generateKeys());
       const pub = publicKeys(keys);
       const payer = Keypair.random();
-      const treasury = Keypair.random().publicKey();
+      const treasuryKey = Keypair.random();
+      const treasury = treasuryKey.publicKey();
       const outsider = Keypair.random().publicKey();
       await step("Fee payer, treasury and thief accounts funded by friendbot", () => Promise.all([payer.publicKey(), treasury, outsider].map(fund)));
+      const guardianKeys = generateKeys();
+      const role = (signers: VaultKeys, feePayer: Keypair) =>
+        Vault.deployRole({ wasmHash: fromHex(ROLE_WASM_HASH), signers: publicKeys(signers), feePayer });
+      // Two fee payers, so both can be deployed at once. No step here uses the recovery address.
+      const [guardian, recovery] = await step(
+        "A guardian and a recovery address, each with two keys of its own",
+        () => Promise.all([role(guardianKeys, payer), role(generateKeys(), treasuryKey)]),
+        ([g]) => ({ hash: g.hash }),
+      );
       const { vault } = await step(
         "Your vault: 100 XLM a day, only to the treasury",
         () =>
           Vault.deploy({
             wasmHash: fromHex(WASM_HASH),
             signers: pub,
-            guardian: payer.publicKey(),
-            recovery: Keypair.random().publicKey(), // no step here uses it
+            guardian: guardian.contract,
+            recovery: recovery.contract,
             delay: 86_400,
             limits: { [Vault.connect({ contractId: "" }).nativeAsset]: 100n * XLM },
             allowed: [treasury],
@@ -130,7 +141,7 @@ export default function Sandbox() {
         (r) => ({ hash: r.hash }),
       );
       await step("150 XLM deposited for customer 1", () => vault.deposit({ customerId: 1n, amount: 150n * XLM, from: payer }), (hash) => ({ hash }));
-      setCtx({ vault, keys, payer, treasury, outsider });
+      setCtx({ vault, keys, guardian: { contract: guardian.contract, signer: hybridSigner(guardianKeys), feePayer: payer }, payer, treasury, outsider });
     } catch {
       // The failed step already shows why.
     } finally {
@@ -190,7 +201,7 @@ export default function Sandbox() {
                   type="button"
                   onClick={() => attack(i)}
                   disabled={busy || used.includes(i) || (i === LAST && used.length < LAST)}
-                  className="w-full rounded-lg border border-line-2 px-4 py-2.5 text-left text-soft transition-colors hover:border-accent disabled:opacity-50 disabled:hover:border-line-2"
+                  className="w-full rounded-lg border border-line-2 px-4 py-2.5 text-left text-soft transition-colors hover:border-accent disabled:opacity-70 disabled:hover:border-line-2"
                 >
                   {a.label}
                 </button>

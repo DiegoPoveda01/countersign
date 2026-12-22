@@ -13,6 +13,8 @@ export const NETWORK = "testnet";
 export const VAULT_ID = run.vault;
 // The vault WASM already uploaded to testnet; the sandbox deploys new vaults from it.
 export const WASM_HASH = run.wasmHash;
+// The account used as guardian and as recovery address: it needs both signatures too.
+export const ROLE_WASM_HASH = run.roleWasmHash;
 
 export const txUrl = (hash: string) => `https://stellar.expert/explorer/${NETWORK}/tx/${hash}`;
 export const contractUrl = (id: string) => `https://stellar.expert/explorer/${NETWORK}/contract/${id}`;
