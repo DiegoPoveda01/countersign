@@ -13,6 +13,8 @@
 //! - **A guardian** (for example the security team's account) can freeze the
 //!   vault and veto pending changes, recoveries included. It can never move
 //!   funds.
+//!   If its key turns hostile, the current keys and the recovery address
+//!   together replace it.
 //! - **Recovery.** If a key is lost, the recovery address can propose a new
 //!   key pair, which is installed only after `delay`. The current keys can
 //!   cancel the proposal while it waits, unless the vault is frozen.
@@ -20,6 +22,9 @@
 //!   frozen the keys cannot rotate themselves or cancel a recovery, and
 //!   unfreezing waits `delay` (a new freeze cancels it) and is refused while a
 //!   recovery is pending, so the recovery address can take the vault back.
+//! - **No Ed25519-only role.** The guardian and the recovery address can be any
+//!   account; deploy them as `countersign-role` contracts so that breaking
+//!   Ed25519 gives an attacker neither.
 //!
 //! Deposits need no code here. Each customer is given a CAP-84 muxed address
 //! (this contract's id plus a 64-bit customer id); the asset contract credits
@@ -39,6 +44,9 @@ pub const PQ_PK_LEN: u32 = 1952;
 pub const PQ_SIG_LEN: u32 = 3309;
 
 const DAY: u64 = 86_400;
+/// Longest `delay` a vault can be deployed with. A longer one would leave a
+/// recovery out of reach.
+pub const MAX_DELAY: u64 = 30 * DAY;
 // Keep entries alive for ~30 days on every use (5 s ledgers).
 const TTL_THRESHOLD: u32 = 17_280 * 7;
 const TTL_EXTEND_TO: u32 = 17_280 * 30;
@@ -59,7 +67,7 @@ pub struct HybridSig {
     pub pq: BytesN<3309>,
 }
 
-/// Roles and timing, fixed at deployment.
+/// Roles and timing. Only the guardian can change after deployment.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
@@ -117,8 +125,8 @@ enum DataKey {
     Unfreeze,
     Limit(Address),
     Spent(Address),
-    /// Destination -> time from which it may receive funds.
-    Allowed(Address),
+    /// Destination and its muxed id, if any -> time from which it may receive funds.
+    Allowed(Address, Option<u64>),
 }
 
 #[contracterror]
@@ -161,6 +169,8 @@ pub struct LimitSet {
 pub struct DestinationAllowed {
     #[topic]
     pub destination: Address,
+    /// The approved muxed id; `None` approves only the plain address.
+    pub id: Option<u64>,
     pub eta: u64,
 }
 
@@ -169,6 +179,7 @@ pub struct DestinationAllowed {
 pub struct DestinationRemoved {
     #[topic]
     pub destination: Address,
+    pub id: Option<u64>,
 }
 
 #[contractevent(topics = ["vetoed"])]
@@ -176,6 +187,7 @@ pub struct DestinationRemoved {
 pub struct Vetoed {
     #[topic]
     pub target: Address,
+    pub id: Option<u64>,
 }
 
 #[contractevent(topics = ["frozen"])]
@@ -203,6 +215,12 @@ pub struct RecoveryStarted {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RecoveryCancelled {}
 
+#[contractevent(topics = ["guardian"])]
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuardianReplaced {
+    pub guardian: Address,
+}
+
 #[contract]
 pub struct Vault;
 
@@ -214,8 +232,16 @@ impl Vault {
         signers: Signers,
         config: Config,
         limits: Map<Address, i128>,
-        allowed: Vec<Address>,
+        allowed: Vec<MuxedAddress>,
     ) {
+        assert!(
+            config.delay > 0 && config.delay <= MAX_DELAY,
+            "delay out of range"
+        );
+        assert!(
+            config.guardian != config.recovery,
+            "guardian and recovery must differ"
+        );
         set_signers(&env, &signers);
         env.storage().instance().set(&DataKey::Config, &config);
         for (asset, amount) in limits.iter() {
@@ -231,7 +257,7 @@ impl Vault {
             );
         }
         for destination in allowed.iter() {
-            put(&env, &DataKey::Allowed(destination), &0u64);
+            put(&env, &allowed_key(&destination), &0u64);
         }
     }
 
@@ -276,10 +302,9 @@ impl Vault {
     }
 
     /// When a destination may receive funds; `None` if it is not on the list.
-    pub fn allowed_from(env: Env, destination: Address) -> Option<u64> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Allowed(destination))
+    /// A muxed address and its plain address are different destinations.
+    pub fn allowed_from(env: Env, destination: MuxedAddress) -> Option<u64> {
+        env.storage().persistent().get(&allowed_key(&destination))
     }
 
     pub fn recovery(env: Env) -> Option<Recovery> {
@@ -321,25 +346,36 @@ impl Vault {
         Ok(())
     }
 
-    /// A new destination can receive funds only after `delay`.
-    pub fn allow(env: Env, destination: Address) {
+    /// A new destination can receive funds only after `delay`. Approving a
+    /// muxed address approves that id alone, so an account shared by many
+    /// customers (an exchange's) does not open the vault to all of them.
+    pub fn allow(env: Env, destination: MuxedAddress) {
         env.current_contract_address().require_auth();
-        let key = DataKey::Allowed(destination.clone());
+        let key = allowed_key(&destination);
         if env.storage().persistent().has(&key) {
             return;
         }
         let eta = env.ledger().timestamp() + config(&env).delay;
         put(&env, &key, &eta);
-        DestinationAllowed { destination, eta }.publish(&env);
+        DestinationAllowed {
+            destination: destination.address(),
+            id: destination.id(),
+            eta,
+        }
+        .publish(&env);
     }
 
     /// Removing a destination applies now.
-    pub fn disallow(env: Env, destination: Address) {
+    pub fn disallow(env: Env, destination: MuxedAddress) {
         env.current_contract_address().require_auth();
         env.storage()
             .persistent()
-            .remove(&DataKey::Allowed(destination.clone()));
-        DestinationRemoved { destination }.publish(&env);
+            .remove(&allowed_key(&destination));
+        DestinationRemoved {
+            destination: destination.address(),
+            id: destination.id(),
+        }
+        .publish(&env);
     }
 
     /// The vault unfreezes after `delay`, unless the guardian freezes it
@@ -387,6 +423,23 @@ impl Vault {
         Ok(())
     }
 
+    /// Replaces the guardian, signed by the current keys and the recovery
+    /// address together. Without it a hostile guardian could freeze the vault
+    /// and veto every recovery forever. Applies at once: the guardian it
+    /// removes could otherwise block it.
+    pub fn replace_guardian(env: Env, guardian: Address) {
+        env.current_contract_address().require_auth();
+        let mut config = config(&env);
+        config.recovery.require_auth();
+        assert!(
+            guardian != config.recovery,
+            "guardian and recovery must differ"
+        );
+        config.guardian = guardian.clone();
+        env.storage().instance().set(&DataKey::Config, &config);
+        GuardianReplaced { guardian }.publish(&env);
+    }
+
     // ---- Guardian ----------------------------------------------------------
 
     /// Stops every withdrawal until both keys unfreeze the vault. Also
@@ -401,7 +454,9 @@ impl Vault {
     /// Cancels a pending limit raise for `target` (as an asset), a pending
     /// destination `target` that is not active yet, and, when `target` is the
     /// recovery address, a pending recovery.
-    pub fn veto(env: Env, target: Address) {
+    pub fn veto(env: Env, target: MuxedAddress) {
+        let (key, id) = (allowed_key(&target), target.id());
+        let target = target.address();
         let config = config(&env);
         config.guardian.require_auth();
         if target == config.recovery && env.storage().instance().has(&DataKey::Recovery) {
@@ -418,21 +473,25 @@ impl Vault {
                 put(&env, &DataKey::Limit(target.clone()), &kept);
             }
         }
-        let key = DataKey::Allowed(target.clone());
         if let Some(from) = env.storage().persistent().get::<_, u64>(&key) {
             if from > env.ledger().timestamp() {
                 env.storage().persistent().remove(&key);
             }
         }
-        Vetoed { target }.publish(&env);
+        Vetoed { target, id }.publish(&env);
     }
 
     // ---- Recovery ----------------------------------------------------------
 
-    /// Proposes a new key pair; it can be installed after `delay`.
+    /// Proposes a new key pair; it can be installed after `delay`. On a frozen
+    /// vault it also cancels an unfreeze that is still waiting, so keys that
+    /// asked to unfreeze first cannot open the vault before the recovery ends.
     pub fn start_recovery(env: Env, signers: Signers) {
         let config = config(&env);
         config.recovery.require_auth();
+        if Self::frozen(env.clone()) {
+            env.storage().instance().remove(&DataKey::Unfreeze);
+        }
         let eta = env.ledger().timestamp() + config.delay;
         RecoveryStarted {
             ed: signers.ed.clone(),
@@ -509,8 +568,7 @@ impl CustomAccountInterface for Vault {
                 return Err(VaultError::Frozen);
             }
             let to = MuxedAddress::try_from_val(&env, &c.args.get_unchecked(1))
-                .map_err(|_| VaultError::NotPermitted)?
-                .address();
+                .map_err(|_| VaultError::NotPermitted)?;
             let amount = i128::try_from_val(&env, &c.args.get_unchecked(2))
                 .map_err(|_| VaultError::NotPermitted)?;
             check_destination(&env, &to)?;
@@ -523,8 +581,12 @@ impl CustomAccountInterface for Vault {
     }
 }
 
-fn check_destination(env: &Env, to: &Address) -> Result<(), VaultError> {
-    let key = DataKey::Allowed(to.clone());
+fn allowed_key(destination: &MuxedAddress) -> DataKey {
+    DataKey::Allowed(destination.address(), destination.id())
+}
+
+fn check_destination(env: &Env, to: &MuxedAddress) -> Result<(), VaultError> {
+    let key = allowed_key(to);
     match env.storage().persistent().get::<_, u64>(&key) {
         Some(from) if from <= env.ledger().timestamp() => {
             env.storage()

@@ -175,12 +175,49 @@ fn unknown_destination_is_rejected_even_with_both_keys() {
     );
 }
 
+/// An exchange account serves many customers. A thief with an account there
+/// must not be able to withdraw to their own id.
 #[test]
-fn muxed_destination_is_checked_by_its_account() {
+fn muxed_destination_needs_its_own_approval() {
     let f = setup();
-    let exchange = MuxedAddress::new(f.treasury.clone(), 42);
-    let to: Val = exchange.into_val(&f.env);
-    assert_eq!(auth(&f, f.sig.clone(), transfer(&f, to, 5)), Ok(()));
+    f.env.mock_all_auths();
+    let c = client(&f);
+    let exchange = Address::generate(&f.env);
+    let ours = MuxedAddress::new(exchange.clone(), 42);
+    let thiefs = MuxedAddress::new(exchange.clone(), 43);
+    c.allow(&ours);
+    f.env.ledger().set_timestamp(START + DELAY);
+
+    let to = |m: &MuxedAddress| auth(&f, f.sig.clone(), transfer(&f, m.into_val(&f.env), 5));
+    assert_eq!(to(&ours), Ok(()));
+    assert_eq!(to(&thiefs), Err(VaultError::DestinationNotAllowed));
+    assert_eq!(
+        withdraw(&f, &exchange, 5),
+        Err(VaultError::DestinationNotAllowed),
+        "the plain address was not approved"
+    );
+    let tagged = MuxedAddress::new(f.treasury.clone(), 1);
+    assert_eq!(to(&tagged), Err(VaultError::DestinationNotAllowed));
+
+    c.disallow(&ours);
+    assert_eq!(to(&ours), Err(VaultError::DestinationNotAllowed));
+}
+
+#[test]
+fn guardian_vetoes_a_pending_muxed_destination() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    let exchange = Address::generate(&f.env);
+    let (a, b) = (
+        MuxedAddress::new(exchange.clone(), 1),
+        MuxedAddress::new(exchange, 2),
+    );
+    c.allow(&a);
+    c.allow(&b);
+    c.veto(&a);
+    assert_eq!(c.allowed_from(&a), None);
+    assert_eq!(c.allowed_from(&b), Some(START + DELAY));
 }
 
 #[test]
@@ -286,7 +323,7 @@ fn policy_changes_need_the_vault_itself() {
     let f = setup();
     let c = client(&f);
     assert!(c.try_set_limit(&f.asset, &1_000).is_err());
-    assert!(c.try_allow(&Address::generate(&f.env)).is_err());
+    assert!(c.try_allow(Address::generate(&f.env)).is_err());
     assert!(c.try_unfreeze().is_err());
 }
 
@@ -433,6 +470,101 @@ fn stolen_keys_cannot_outrun_a_freeze_and_a_recovery() {
     c.finish_recovery();
     assert_eq!(c.signers(), replacement(&f.env));
     assert!(c.frozen(), "the new keys unfreeze, after the delay");
+}
+
+/// The keys may ask to unfreeze before the recovery address reacts. The
+/// recovery then cancels that unfreeze.
+#[test]
+fn a_recovery_cancels_an_unfreeze_requested_before_it() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    c.freeze();
+    c.unfreeze();
+    f.env.ledger().set_timestamp(START + 10);
+    c.start_recovery(&replacement(&f.env));
+    assert_eq!(c.unfreeze_at(), None);
+
+    f.env.ledger().set_timestamp(START + DELAY);
+    assert_eq!(withdraw(&f, &f.treasury, 1), Err(VaultError::Frozen));
+    assert_eq!(c.try_cancel_recovery(), Err(Ok(VaultError::Frozen)));
+    f.env.ledger().set_timestamp(START + 10 + DELAY);
+    c.finish_recovery();
+    assert_eq!(c.signers(), replacement(&f.env));
+}
+
+#[test]
+fn a_recovery_does_not_refreeze_an_open_vault() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    c.freeze();
+    c.unfreeze();
+    f.env.ledger().set_timestamp(START + DELAY);
+    c.start_recovery(&replacement(&f.env));
+    assert!(!c.frozen());
+}
+
+#[test]
+fn keys_and_recovery_together_replace_a_hostile_guardian() {
+    let f = setup();
+    let c = client(&f);
+    let next = Address::generate(&f.env);
+    assert!(c.try_replace_guardian(&next).is_err());
+
+    f.env.mock_all_auths();
+    c.freeze();
+    c.replace_guardian(&next);
+    let signed: std::vec::Vec<_> = f.env.auths().into_iter().map(|a| a.0).collect();
+    assert_eq!(signed, [f.vault.clone(), f.recovery.clone()]);
+    assert_eq!(c.config().guardian, next);
+    assert!(c.frozen(), "opening the vault still waits for the delay");
+
+    c.unfreeze();
+    c.freeze();
+    assert_eq!(f.env.auths()[0].0, next);
+    assert!(c.try_replace_guardian(&f.recovery).is_err());
+}
+
+fn deploy_with(guardian_is_recovery: bool, delay: u64) {
+    let env = Env::default();
+    let guardian = Address::generate(&env);
+    let recovery = if guardian_is_recovery {
+        guardian.clone()
+    } else {
+        Address::generate(&env)
+    };
+    let config = Config {
+        guardian,
+        recovery,
+        delay,
+    };
+    let limits: Map<Address, i128> = Map::new(&env);
+    let allowed: Vec<Address> = Vec::new(&env);
+    env.register(Vault, (pk(&env), config, limits, allowed));
+}
+
+#[test]
+fn the_longest_delay_deploys() {
+    deploy_with(false, MAX_DELAY);
+}
+
+#[test]
+#[should_panic]
+fn a_vault_without_a_delay_does_not_deploy() {
+    deploy_with(false, 0);
+}
+
+#[test]
+#[should_panic]
+fn a_vault_with_an_endless_delay_does_not_deploy() {
+    deploy_with(false, MAX_DELAY + 1);
+}
+
+#[test]
+#[should_panic]
+fn one_account_cannot_be_guardian_and_recovery() {
+    deploy_with(true, DELAY);
 }
 
 #[test]
