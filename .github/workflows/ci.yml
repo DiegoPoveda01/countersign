@@ -22,6 +22,15 @@ jobs:
       - run: stellar contract build --package countersign-vault
       - run: ls -l target/wasm32v1-none/release/countersign_vault.wasm
 
+  contract-windows:
+    # Judges clone on Windows too; Git there converts line endings by default.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+
   sdk:
     runs-on: ubuntu-latest
     defaults:
