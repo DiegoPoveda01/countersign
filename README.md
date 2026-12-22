@@ -100,7 +100,7 @@ Cost of the second key: the signed withdrawal is 4,692 bytes (the ML-DSA-65 sign
 
 ## Mainnet
 
-The first version of the contract runs on Stellar mainnet with real XLM. It predates the delayed unfreeze and the freeze locks above (there, both keys can still unfreeze, rotate and cancel a recovery at once), and its guardian and recovery are plain Ed25519 accounts; redeploying costs another WASM upload. Vault [`CCB4KVYO…TKTN`](https://stellar.expert/explorer/public/contract/CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN), recorded in [`evidence/mainnet.json`](evidence/mainnet.json) by `npm run mainnet` (`sdk/scripts/mainnet.ts`). Amounts are small and the treasury is the fee payer's own account. Each refusal is set up so the token transfer itself would succeed, so only the policy says no.
+The first version of the contract runs on Stellar mainnet with real XLM. It predates the delayed unfreeze and the freeze locks above (there, both keys can still unfreeze, rotate and cancel a recovery at once), and its guardian and recovery are plain Ed25519 accounts; redeploying costs another WASM upload. Vault [`CCB4KVYO…TKTN`](https://stellar.expert/explorer/public/contract/CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN), whose XLM run is recorded in [`evidence/mainnet.json`](evidence/mainnet.json) by `npm run mainnet` (`sdk/scripts/mainnet.ts`). Amounts are small and the treasury is the fee payer's own account. Each refusal is set up so the token transfer itself would succeed, so only the policy says no.
 
 | What | Result | Transaction |
 |---|---|---|
@@ -113,6 +113,12 @@ The first version of the contract runs on Stellar mainnet with real XLM. It pred
 | Withdrawal, both keys, 0.9 XLM to the treasury | released (1.4 of 2 XLM used) | [`59f2ede9…0ce3`](https://stellar.expert/explorer/public/tx/59f2ede926e3550a8f81ab3c27d21720d15810eda334d320d59cb27a11690ce3) |
 | Both keys, to an existing account not on the list | refused, `DestinationNotAllowed` | simulation |
 | Both keys, 1 XLM more the same day | refused, `OverDailyLimit` | simulation |
+| Both keys set a USDC limit of 1 a day | pending 24 h, until 2026-12-23 22:34 UTC | [`989f6431…da45`](https://stellar.expert/explorer/public/tx/989f6431918448bf6cd83b5db6f717d2c9c525520276d4c1640dddc4e651da45) |
+| Deposit, customer 1001, 1 USDC (Circle's) | credited by `to_muxed_id` | [`af7c0eb3…3016`](https://stellar.expert/explorer/public/tx/af7c0eb36dc9f921bcb3513dfe5e0914ed957b493b76447f3352970f9e333016) |
+| Both keys, 0.5 USDC while that limit was pending | refused, `OverDailyLimit` | simulation |
+| Withdrawal, both keys, 0.5 USDC to the treasury | signed on 22 December, not valid before 2026-12-23 22:35 UTC | [`22ce58f9…3347`](https://stellar.expert/explorer/public/tx/22ce58f92445aea844d403af186ccd7b2b4fe23d711c6bf843357ff8980c3347) |
+
+That last withdrawal was signed a day before the vault's own policy allowed it. The [signed transaction](evidence/mainnet-usdc-withdrawal.xdr) is public and can only do that one transfer, and a [scheduled workflow](.github/workflows/mainnet-usdc-withdrawal.yml) with no keys submits it once the delay ends. Its link resolves once it is on the ledger.
 
 What it cost, in fees actually charged on mainnet:
 
@@ -202,7 +208,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 | [`sdk/scripts`](sdk/scripts) | `demo.ts` (the one-command testnet run), `verify.ts` (checks the evidence), `cli.ts` (the CLI), `fixtures.ts` (contract test vectors). |
 | [`web/`](web) | Landing page with a live policy panel and a live per-customer ledger, both read from testnet in the browser. Next.js 16, React 19, Tailwind 4, Motion; every illustration is SVG drawn in code. |
 | [`THREAT_MODEL.md`](THREAT_MODEL.md) | What each key and role can do, the attacks the vault stops, and what it does not cover. |
-| [`AGENTS.md`](AGENTS.md) | How to build, test and run everything, for people and coding agents. |
+| [`AGENTS.md`](AGENTS.md) | Where to check each claim, and how to build, test and change the code, for reviewers and coding agents. |
 
 ## Build and test
 
@@ -234,7 +240,7 @@ CI runs on every push: `cargo fmt --check`, `clippy -D warnings`, contract tests
 
 ## Limits
 
-- Not audited. The mainnet vault holds a few XLM for evidence only; do not send funds to it. See [THREAT_MODEL.md](THREAT_MODEL.md) for what the design does not cover.
+- Not audited. The mainnet vault holds about 1 XLM and up to 1 USDC for evidence only; do not send funds to it. See [THREAT_MODEL.md](THREAT_MODEL.md) for what the design does not cover.
 - Withdrawals are not tagged with a customer, so they count against the vault as a whole. Assigning them to a customer is the custodian's own bookkeeping.
 - Balances are rebuilt from public RPC events, which expire after about 7 days. After that the site shows the recorded run and `verify` skips that check; a production custodian would run its own indexer or archive RPC.
 - Contract errors from `__check_auth` reach clients as `Error(Auth, InvalidAction)`; the SDK names the cause from the simulation's diagnostic events, which public RPC returns.

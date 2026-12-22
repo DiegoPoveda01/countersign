@@ -1,0 +1,34 @@
+name: mainnet-usdc-withdrawal
+
+# Submits one withdrawal that both keys signed ahead of time. The transaction in
+# evidence/mainnet-usdc-withdrawal.xdr can only move 0.5 USDC from the mainnet
+# vault to its treasury, and the network refuses it before 2026-12-23 22:35:18
+# UTC, a minute after the vault's 24 h delay on its USDC limit ends. This runner
+# holds no keys. Repeats are harmless: the network accepts a transaction once.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7,37 * 22-28 12 *" # GitHub may skip slots, so there are many
+
+permissions:
+  contents: read
+
+concurrency: mainnet-usdc-withdrawal
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HASH: 22ce58f92445aea844d403af186ccd7b2b4fe23d711c6bf843357ff8980c3347
+      NOT_BEFORE: "1798065318"
+      HORIZON: https://horizon.stellar.org
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if curl -sf "$HORIZON/transactions/$HASH" | jq -e .successful; then echo "already released"; exit 0; fi
+          if [ "$(date +%s)" -lt "$NOT_BEFORE" ]; then echo "not valid yet"; exit 0; fi
+          curl -s "$HORIZON/transactions" --data-urlencode "tx=$(tr -d '\n' < evidence/mainnet-usdc-withdrawal.xdr)" \
+            | jq '{hash, successful, status, codes: .extras.result_codes}'
+          sleep 10
+          curl -sf "$HORIZON/transactions/$HASH" | jq -e .successful
