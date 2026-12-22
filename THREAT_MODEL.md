@@ -10,12 +10,12 @@ The funds the vault holds as a Soroban custom account. Customers' balances are a
 
 | Role | Can | Cannot |
 |---|---|---|
-| Ed25519 key + ML-DSA-65 key (both together) | withdraw by `transfer` of the vault's own funds, within the policy; change the policy; rotate keys and cancel a recovery while not frozen; ask to unfreeze, which applies after `delay` | anything with one key alone; rotate, cancel a recovery or unfreeze at once while frozen |
-| Guardian | freeze (which also cancels a waiting unfreeze); veto a pending destination, limit raise or recovery | move funds, unfreeze, change keys |
+| Ed25519 key + ML-DSA-65 key (both together) | withdraw by `transfer` of the vault's own funds, within the policy; change the policy; rotate keys and cancel a recovery while not frozen; ask to unfreeze, which applies after `delay` | anything with one key alone; rotate, cancel a recovery, add a destination, raise a limit or unfreeze at once while frozen |
+| Guardian | freeze (which also cancels a waiting unfreeze); veto a pending destination, limit raise or recovery; replace the recovery address, only together with both vault keys | move funds, unfreeze, change keys |
 | Recovery address | propose new keys, installed after `delay`; replace the guardian, only together with both vault keys | move funds; install keys before `delay`, or after the current keys or the guardian cancel |
 | Fee payer | pay the transaction fee | move funds or change anything |
 
-`delay` (more than 0, at most 30 days) and the recovery address are fixed at deploy; the guardian and the recovery address must differ. The vault accepts any Stellar address for these two roles. The demo and the CLI (given a `.json` of public keys) deploy each as a `countersign-role` account, which needs its own Ed25519 and ML-DSA-65 signatures. **A plain `G…` account in either role is quantum-vulnerable**: whoever forges the recovery address's signature can propose their own keys. The contract has no upgrade function, so no one can replace its code.
+`delay` (more than 0, at most 30 days) is fixed at deploy; the guardian and the recovery address must differ. The vault accepts any Stellar address for these two roles. The demo and the CLI (given a `.json` of public keys) deploy each as a `countersign-role` account, which needs its own Ed25519 and ML-DSA-65 signatures. **A plain `G…` account in either role is quantum-vulnerable**: whoever forges the recovery address's signature can propose their own keys. The contract has no upgrade function, so no one can replace its code.
 
 ## Attacks and what stops them
 
@@ -32,11 +32,12 @@ The funds the vault holds as a Soroban custom account. Customers' balances are a
 | Both keys | split a withdrawal into several transfers in one authorization | they add up against the same daily limit | test `transfers_in_one_authorization_share_the_daily_limit` |
 | Both keys, after the guardian freezes | unfreeze, rotate the keys, or cancel the recovery that would replace them | rotate and cancel are refused, `Frozen`; unfreezing is refused while a recovery waits, `RecoveryPending`, and otherwise applies after `delay`, which a new freeze cancels. The recovery address installs new keys after `delay` | test `stolen_keys_cannot_outrun_a_freeze_and_a_recovery` |
 | Both keys, with an unfreeze already waiting when the recovery starts | let it open the vault before the new keys install | the recovery cancels the waiting unfreeze | test `a_recovery_cancels_an_unfreeze_requested_before_it` |
+| Both keys, after the guardian freezes | queue a new destination or a higher limit, to have it ready when the vault opens | refused, `Frozen`; removing a destination or lowering a limit still works | `allow`, `set_limit`, test `a_frozen_vault_accepts_no_loosening` |
 | Both keys | move an asset with no limit set | refused, `OverDailyLimit` (an asset's limit starts at 0) | test `asset_without_a_limit_cannot_leave` |
 | A signed withdrawal, intercepted | change the destination, amount or expiry | the signatures no longer verify; the SDK also refuses before sending | Soroban auth payload, `sdk/test/tamper.test.ts` |
 | A signed withdrawal, intercepted | replay it | refused by the Soroban auth nonce and the signature's expiration ledger | protocol |
 | The guardian's key | steal funds | cannot; can freeze, which both keys undo after `delay`, and veto changes and recoveries. The vault's keys and the recovery address together replace a hostile guardian at once | `replace_guardian`, test `keys_and_recovery_together_replace_a_hostile_guardian` |
-| The recovery address's key | take over the vault | proposes new keys; they install after `delay` unless the current keys (when not frozen) or the guardian cancel. Someone must watch for the `recovery` event | `start_recovery`, `cancel_recovery`, test `guardian_vetoes_a_recovery` |
+| The recovery address's key | take over the vault | proposes new keys; they install after `delay` unless the current keys (when not frozen) or the guardian cancel. Someone must watch for the `recovery` event. An address that keeps proposing is replaced at once by the vault's keys and the guardian together | `start_recovery`, `cancel_recovery`, `replace_recovery`, tests `guardian_vetoes_a_recovery`, `keys_and_guardian_together_replace_a_hostile_recovery_address` |
 | The fee payer's key | anything | nothing; it only pays the fee | protocol |
 
 ## Not covered
@@ -44,6 +45,9 @@ The funds the vault holds as a Soroban custom account. Customers' balances are a
 - **Both keys stolen, before anyone notices.** Until the guardian freezes, the thief can withdraw up to the daily limit to destinations already on the list, and can rotate the keys. The list is meant to hold only the custodian's own accounts (treasury, cold storage, exchange accounts), so this moves funds between them rather than to the thief. After a freeze the recovery address takes the vault back. Keep the keys on separate machines and people; the CLI's split signing is built for that.
 - **Guardian and recovery address both compromised.** Together they can install new keys without the current ones. Keep them with different parties.
 - **Both vault keys and the recovery address compromised.** Together they can replace the guardian, and then nothing vetoes them. A recovery address kept offline makes this the hardest combination to collect.
+- **Both vault keys and the guardian compromised.** Together they can replace the recovery address, and then nobody can take the vault back. Withdrawals still go only to approved destinations within the limit, but new ones apply after `delay` with no veto. Do not keep the guardian's keys with the vault's.
+- **Changes queued before a freeze.** A destination or limit raise asked for before the guardian froze still matures after its `delay`, frozen or not. It is usable only once the vault opens; the guardian should veto it as well as freeze.
+- **A new signature scheme.** The vault is fixed at Ed25519 and ML-DSA-65. If either has to be replaced, funds move to a new vault under this one's policy.
 - **The mainnet vault** runs the first version of the contract, before the freeze locks: there, both keys can still unfreeze, rotate and cancel a recovery at once. Its guardian and recovery are plain Ed25519 accounts, and an approved account there covers all its muxed ids.
 - **The allowed destinations themselves.** If an allowed account is compromised, funds sent there within the limit are lost. The policy limits where and how fast funds go; it does not secure what is on the other side.
 - **Midnight boundary.** The limit is per UTC day, so up to twice the limit can leave across midnight.

@@ -26,7 +26,8 @@ jobs:
 
   wasm-matches-testnet:
     # Rebuilds the contracts with the toolchain they were deployed from and checks
-    # the bytes match the WASM running on testnet (the hashes in the evidence).
+    # the bytes match the hashes in the evidence. `npm run verify` checks that the
+    # vault on testnet runs that hash.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

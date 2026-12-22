@@ -15,7 +15,7 @@ npm install
 npm run verify     # about 10 s: re-reads the recorded run from testnet. Ends with "all checks passed"
 npm test           # a few seconds: 16 tests, 0 fail
 npm run demo       # about 90 s: deploys a new vault on testnet and walks through every rule
-cd .. && cargo test   # 41 tests (38 vault, 3 role); the first build compiles soroban-sdk and is slower
+cd .. && cargo test   # 44 tests (41 vault, 3 role); the first build compiles soroban-sdk and is slower
 ```
 
 Things that can look like a failure and are not:
@@ -24,9 +24,12 @@ Things that can look like a failure and are not:
 - `npm run demo` overwrites `evidence/testnet.json`, so `verify` then checks your vault. `git restore evidence/testnet.json` brings back the recorded one.
 - `npm run verify` may print `skip`: public RPC keeps events for about 7 days, and the recorded Ed25519 signature expires. A skip is not counted as a pass; the last line says how many there were.
 - The testnet vault may read as frozen. The demo ends with an unfreeze that waits 24 h.
+- `npm install` reports 2 high-severity advisories, both the same one: `axios`, through `@stellar/stellar-sdk`. The only fix npm offers is an older major version of the Stellar SDK, without Protocol 30.
 - Testnet and friendbot are sometimes busy. Run the command again.
 
 Without installing anything: https://countersign-vault.vercel.app/#sandbox deploys a vault on testnet from the browser and lets you try to rob it, in about a minute.
+
+What `verify` proves: the vault on testnet runs the recorded code with the recorded keys and policy; every recorded transaction called that vault with those arguments; and a signature by its real Ed25519 key alone is refused now. What it does not: the refusals recorded in the evidence other than that one, because a refused call never reaches the ledger. `npm run demo` and `cargo test` repeat those.
 
 ## Claims and where to check them
 
@@ -36,15 +39,15 @@ Without installing anything: https://countersign-vault.vercel.app/#sandbox deplo
 | Both signatures are verified on chain, not by the client | `ed25519_verify` and `ml_dsa_65_verify` in `__check_auth` | same as above |
 | Both keys stolen: still only approved destinations, within a daily limit per asset | `check_destination`, `spend` | `cargo test destination`; `cargo test limit`; demo step 3 |
 | Loosening the policy waits; tightening is immediate | `set_limit`, `allow`, `disallow` | `cargo test raising_the_limit`; `cargo test waits` |
-| A freeze holds against both keys | `freeze`, `unfreeze`, `rotate`, `cancel_recovery` | `cargo test stolen_keys_cannot_outrun`; demo steps 5 and 6 |
-| The guardian cannot move funds, and a hostile one can be replaced | `freeze`, `veto`, `replace_guardian` | `cargo test guardian` |
+| A freeze holds against both keys | `freeze`, `unfreeze`, `rotate`, `cancel_recovery`, `allow`, `set_limit` | `cargo test stolen_keys_cannot_outrun`; `cargo test frozen_vault`; demo steps 4 to 6 |
+| The guardian cannot move funds; a hostile guardian or recovery address can be replaced | `freeze`, `veto`, `replace_guardian`, `replace_recovery` | `cargo test guardian`; `cargo test hostile`; demo step 7 |
 | Guardian and recovery need both signatures too | `contracts/role/src/lib.rs` | `cargo test -p countersign-role`; `verify` checks the live contracts' code hash |
 | A deposit address per customer, with no account per customer | `sdk/src/muxed.ts`, `sdk/src/ledger.ts` | `verify` rebuilds the balances from chain events |
 | A withdrawal request changed between the two signers is caught | `sdk/src/review.ts` | `sdk/test/tamper.test.ts` |
-| The WASM on testnet is built from this repository | `wasm-matches-testnet` in `.github/workflows/ci.yml` | that job rebuilds it and compares hashes on every push. A Windows build gives a different hash |
+| The WASM on testnet is built from this repository | `wasm-matches-testnet` in `.github/workflows/ci.yml` | that job rebuilds it on every push and compares it with the hash in the evidence; `verify` compares that hash with the one on chain. A Windows build gives a different hash |
 | It has run on mainnet with real XLM and USDC | `evidence/mainnet.json` | the transactions in the README's Mainnet section |
 
-What is not done or not covered is stated, not hidden: the README's "What is real and what is not" and "Limits", and "Not covered" in `THREAT_MODEL.md`. The main ones: no audit; the mainnet vault runs the first contract version, without the freeze locks and with plain Ed25519 guardian and recovery; keys are JSON files, not HSMs; the SDK is not on npm.
+What is not done or not covered is stated, not hidden: the README's "What is real and what is not" and "Limits", and "Not covered" in `THREAT_MODEL.md`. The main ones: no audit; the mainnet vault runs the first contract version, without the freeze locks and with plain Ed25519 guardian and recovery; the signature schemes are fixed and there is no upgrade; senders need a wallet that accepts `W…` addresses; keys are JSON files, not HSMs; the SDK is not on npm.
 
 ## Layout
 
