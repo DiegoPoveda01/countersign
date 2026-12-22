@@ -11,6 +11,9 @@ const after = JSON.parse(readFileSync(new URL("evidence/testnet.json", root), "u
 const ids = (e: typeof before): string[] => [
   e.vault,
   e.wasmHash,
+  e.roleWasmHash,
+  e.policy.guardian,
+  e.policy.recovery,
   ...e.deposits.flatMap((d: { address: string; hash: string }) => [d.address, d.hash]),
   ...e.actions.map((a: { hash: string }) => a.hash),
 ];

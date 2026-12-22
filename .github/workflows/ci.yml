@@ -20,11 +20,12 @@ jobs:
       - run: cargo test --locked
       - uses: stellar/stellar-cli@v30.1.0
       - run: stellar contract build --package countersign-vault
-      - run: ls -l target/wasm32v1-none/release/countersign_vault.wasm
+      - run: stellar contract build --package countersign-role
+      - run: ls -l target/wasm32v1-none/release/countersign_*.wasm
 
   wasm-matches-testnet:
-    # Rebuilds the contract with the toolchain it was deployed from and checks
-    # the bytes match the WASM the testnet vault runs (wasmHash in the evidence).
+    # Rebuilds the contracts with the toolchain they were deployed from and checks
+    # the bytes match the WASM running on testnet (the hashes in the evidence).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,16 +35,20 @@ jobs:
           targets: wasm32v1-none
       - uses: stellar/stellar-cli@v30.0.1
       - run: stellar contract build --package countersign-vault
+      - run: stellar contract build --package countersign-role
       - uses: actions/upload-artifact@v4
         with:
-          name: countersign_vault.wasm
-          path: target/wasm32v1-none/release/countersign_vault.wasm
+          name: countersign-wasm
+          path: target/wasm32v1-none/release/countersign_*.wasm
       - run: |
-          built=$(sha256sum target/wasm32v1-none/release/countersign_vault.wasm | cut -d' ' -f1)
-          deployed=$(jq -r .wasmHash evidence/testnet.json)
-          echo "built    $built"
-          echo "deployed $deployed"
-          test "$built" = "$deployed"
+          check() {
+            built=$(sha256sum "target/wasm32v1-none/release/$1.wasm" | cut -d' ' -f1)
+            deployed=$(jq -r ".$2" evidence/testnet.json)
+            echo "$1: built $built, deployed $deployed"
+            test "$built" = "$deployed"
+          }
+          check countersign_vault wasmHash
+          check countersign_role roleWasmHash
 
   contract-windows:
     # Judges clone on Windows too; Git there converts line endings by default.
