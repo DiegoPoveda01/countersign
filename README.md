@@ -1,6 +1,10 @@
 # Countersign
 
-Quantum-safe custody for exchanges and custodians on Stellar. One Soroban vault holds every customer's funds:
+**Steal both keys. You still can't rob it.** Quantum-safe custody for exchanges and custodians on Stellar.
+
+Try it: [make a vault on testnet and rob it from your browser](https://countersign-vault.vercel.app/#sandbox), about a minute, no wallet needed. Or run the whole walkthrough: `cd sdk && npm install && npm run demo`.
+
+One Soroban vault holds every customer's funds:
 
 - **Deposits (CAP-84).** Each customer gets a muxed deposit address: the vault's contract id plus a 64-bit customer id (`W…`). The transfer event names the customer (`to_muxed_id`), so balances per customer come straight from chain events. No account per customer, no reserves.
 - **Withdrawals (CAP-87).** The vault is a custom account. Its `__check_auth` requires an Ed25519 signature **and** an ML-DSA-65 (FIPS 204) signature over the same payload, both verified on chain (`ed25519_verify`, `ml_dsa_65_verify`, Protocol 30).
@@ -14,9 +18,9 @@ Built for Stellar Hacks: Full Orbit (2026). **Testnet and a small mainnet deploy
 
 **Who it is for.** Custodians, exchanges, wallets and treasuries on Stellar that hold funds for many customers and have to answer "what happens if the key leaks?" to auditors and regulators.
 
-**How a custodian adopts it.** A pilot runs next to the existing hot wallet: one vault, the custodian's own treasury as the only destination, a small daily limit. The Ed25519 key stays wherever the custodian keeps keys today; the ML-DSA-65 key lives in a second signing service run by other people, and the CLI's `prepare` / `sign` / `submit` is that handoff. Any Stellar asset works through its asset contract, USDC included, with its own daily limit. Customers get a `W…` deposit address instead of an address and a memo, and the indexer credits them from `to_muxed_id`. The custodian pays the fees: about 18 XLM once to upload and deploy, then about 0.035 XLM a withdrawal.
+**How a custodian adopts it.** A pilot runs next to the existing hot wallet: one vault, the custodian's own treasury as the only destination, a small daily limit. The Ed25519 key stays wherever the custodian keeps keys today; the ML-DSA-65 key lives in a second signing service run by other people, and the CLI's `prepare` / `sign` / `submit` is that handoff. Any Stellar asset works through its asset contract, USDC included, with its own daily limit. Customers get a `W…` deposit address instead of an address and a memo, and the indexer credits them from `to_muxed_id`; the sending wallet has to support `W…` addresses, which are as new as Protocol 30. The custodian pays the fees: about 18 XLM once to upload and deploy, then about 0.035 XLM a withdrawal.
 
-**Why now.** Protocol 30 added on-chain ML-DSA-65 verification (CAP-87) and muxed contract addresses (CAP-84). Before it, a post-quantum vault with per-customer deposit addresses could not be built on Stellar. NIST standardised ML-DSA in 2024, and [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) marks quantum-vulnerable signatures such as EdDSA deprecated after 2030 and disallowed after 2035, so custodians are planning the move now. Stellar's own [quantum-readiness plan](https://stellar.org/quantum-readiness) adds post-quantum signers to classic accounts, planned for Q1 2027; Countersign works today and adds what a signer alone does not: on-chain policy and per-customer deposit addresses without per-customer accounts.
+**Why now.** Protocol 30 added on-chain ML-DSA-65 verification (CAP-87) and muxed contract addresses (CAP-84). Before it, a post-quantum vault with per-customer deposit addresses could not be built on Stellar. NIST standardised ML-DSA in 2024, and [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) marks quantum-vulnerable signatures such as EdDSA deprecated after 2030 and disallowed after 2035, so custodians are planning the move now. Stellar's own [quantum-readiness plan](https://stellar.org/quantum-readiness) adds post-quantum signers to classic accounts, planned for Q1 2027; and it lists Crossmint, Utila and Volta Circuit as already supporting post-quantum signatures. Stronger keys do not help once the keys are stolen. Countersign works today, and its allowlist, daily limit and delays still hold when both keys are in the wrong hands.
 
 ## Run the demo (one command)
 
@@ -153,7 +157,7 @@ The delay, guardian and recovery address are set at deploy. Everything a withdra
 ## Use the SDK
 
 ```ts
-import { Vault, hybridSigner, tally } from "countersign-sdk";
+import { Vault, hybridSigner, tally } from "countersign-vault-sdk";
 
 const vault = Vault.connect({ contractId: "CB3JQGV7…2NJC" }); // testnet by default
 vault.depositAddress(1003n);                                  // "WB3JQGV7…MMQG"
@@ -177,7 +181,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 |---|---|
 | [`contracts/vault`](contracts/vault/src/lib.rs) | The Soroban vault: hybrid `__check_auth` with the policy, guardian, timelocked recovery. 17 KB of WASM. |
 | [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 30 tests: signatures (either key alone, foreign keys, wrong payload), destinations, someone else's funds, daily limit per asset, across transfers and its reset, delays, freeze and the delayed unfreeze, veto, recovery and its cancellation, stolen keys against a freeze, rotation, muxed deposits. |
-| [`sdk/`](sdk/src) | `countersign-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, balances per customer. |
+| [`sdk/`](sdk/src) | `countersign-vault-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, balances per customer. |
 | [`sdk/test`](sdk/test) | SDK tests, including a prepared withdrawal changed in transit (destination, amount, expiry, fee payer). |
 | [`sdk/scripts`](sdk/scripts) | `demo.ts` (the one-command testnet run), `verify.ts` (checks the evidence), `cli.ts` (the CLI), `fixtures.ts` (contract test vectors). |
 | [`web/`](web) | Landing page with a live policy panel and a live per-customer ledger, both read from testnet in the browser. Next.js 16, React 19, Tailwind 4, Motion; every illustration is SVG drawn in code. |
