@@ -17,6 +17,7 @@ import {
   type Transaction,
   xdr,
 } from "@stellar/stellar-sdk";
+import { entryAddress } from "./auth.ts";
 import { depositAddress } from "./muxed.ts";
 import type { HybridSignature, Signer } from "./signer.ts";
 import { fromHex, toHex } from "./keys.ts";
@@ -29,7 +30,7 @@ export interface VaultOptions {
 }
 
 export interface WithdrawParams {
-  /** Destination G... or C... address. */
+  /** Destination G..., C... or M... address, exactly as it was approved. */
   to: string;
   /** Amount in the asset's smallest unit (stroops for XLM). */
   amount: bigint;
@@ -75,16 +76,31 @@ export interface PreparedCall {
   payloads: string[];
 }
 
+/**
+ * A guardian or recovery address that is a `countersign-role` contract: it
+ * approves only when both its Ed25519 and its ML-DSA-65 key sign.
+ */
+export interface HybridRole {
+  contract: string;
+  signer: Signer;
+  /** Classical account that pays the network fee. It has no say in the vault. */
+  feePayer: Keypair;
+}
+
 export interface DeployParams extends Omit<VaultOptions, "contractId"> {
   wasmHash: Uint8Array;
   signers: { ed: Uint8Array; pq: Uint8Array };
-  /** May freeze the vault and veto pending changes; cannot move funds. */
+  /**
+   * May freeze the vault and veto pending changes; cannot move funds. Use a
+   * `deployRole` contract: a plain G... account is only as safe as Ed25519.
+   */
   guardian: string;
-  /** May propose new keys, installed after `delay`. */
+  /** May propose new keys, installed after `delay`. Same advice as `guardian`. */
   recovery: string;
   /** Seconds a policy loosening or a recovery waits. */
   delay: number;
   limits: Record<string, bigint>;
+  /** G..., C... or M... addresses. An M... approves that muxed id alone. */
   allowed: string[];
   /** Pays fees and deploys. Gets no power over the vault. */
   feePayer: Keypair;
@@ -118,7 +134,7 @@ export class Vault {
     return new Vault(opts);
   }
 
-  /** Uploads the vault WASM; returns its SHA-256 hash, which `deploy` takes. */
+  /** Uploads a contract's WASM; returns its SHA-256 hash, which `deploy` and `deployRole` take. */
   static async upload(wasm: Uint8Array, feePayer: Keypair, opts: Omit<VaultOptions, "contractId"> = {}): Promise<Uint8Array> {
     const v = new Vault({ ...opts, contractId: "" });
     await v.sendAs(feePayer, Operation.uploadContractWasm({ wasm }));
@@ -155,6 +171,20 @@ export class Vault {
     const { hash, retval } = await v.sendAs(p.feePayer, op);
     const contractId = Address.fromScVal(retval!).toString();
     return { vault: new Vault({ ...p, contractId }), hash };
+  }
+
+  /** Deploys a `countersign-role` account, to use as a vault's guardian or recovery address. */
+  static async deployRole(
+    p: { wasmHash: Uint8Array; signers: { ed: Uint8Array; pq: Uint8Array }; feePayer: Keypair } & Omit<VaultOptions, "contractId">,
+  ): Promise<{ contract: string; hash: string }> {
+    const op = Operation.createCustomContract({
+      address: new Address(p.feePayer.publicKey()),
+      wasmHash: p.wasmHash,
+      salt: Keypair.random().rawPublicKey(),
+      constructorArgs: [signersScVal(p.signers)],
+    });
+    const { hash, retval } = await new Vault({ ...p, contractId: "" }).sendAs(p.feePayer, op);
+    return { contract: Address.fromScVal(retval!).toString(), hash };
   }
 
   get nativeAsset(): string {
@@ -265,7 +295,7 @@ export class Vault {
   setLimit(asset: string, amount: bigint, signer: Signer, feePayer: Keypair) {
     return this.self("set_limit", [new Address(asset).toScVal(), nativeToScVal(amount, { type: "i128" })], signer, feePayer);
   }
-  /** The destination can receive funds once the vault's delay has passed. */
+  /** The destination can receive funds once the vault's delay has passed. An M... approves that muxed id alone. */
   allow(destination: string, signer: Signer, feePayer: Keypair) {
     return this.self("allow", [new Address(destination).toScVal()], signer, feePayer);
   }
@@ -281,19 +311,31 @@ export class Vault {
   rotate(next: { ed: Uint8Array; pq: Uint8Array }, signer: Signer, feePayer: Keypair) {
     return this.self("rotate", [bytes(next.ed), bytes(next.pq)], signer, feePayer);
   }
+  /** Replaces the guardian at once. Signed by the vault's keys and the recovery address together. */
+  replaceGuardian(guardian: string, signer: Signer, recovery: HybridRole) {
+    return this.invoke({
+      contract: this.contractId,
+      method: "replace_guardian",
+      args: [new Address(guardian).toScVal()],
+      signer,
+      signers: { [recovery.contract]: recovery.signer },
+      feePayer: recovery.feePayer,
+    });
+  }
 
-  // ---- Guardian and recovery: classical accounts, signing as the tx source.
+  // ---- Guardian and recovery: a hybrid role contract, or a classical account
+  // signing as the tx source.
 
-  /** Stops all withdrawals. Signed by the guardian account. */
-  freeze(guardian: Keypair) {
+  /** Stops all withdrawals. Signed by the guardian. */
+  freeze(guardian: Keypair | HybridRole) {
     return this.callAs(guardian, "freeze", []);
   }
-  /** Cancels a pending destination or limit raise. Signed by the guardian account. */
-  veto(target: string, guardian: Keypair) {
+  /** Cancels a pending destination or limit raise. Signed by the guardian. */
+  veto(target: string, guardian: Keypair | HybridRole) {
     return this.callAs(guardian, "veto", [new Address(target).toScVal()]);
   }
   /** Proposes a new key pair, installed after the delay unless the current keys cancel it. */
-  startRecovery(next: { ed: Uint8Array; pq: Uint8Array }, recovery: Keypair) {
+  startRecovery(next: { ed: Uint8Array; pq: Uint8Array }, recovery: Keypair | HybridRole) {
     return this.callAs(recovery, "start_recovery", [signersScVal(next)]);
   }
   /** Anyone can install a recovery once its delay has passed. */
@@ -339,12 +381,24 @@ export class Vault {
 
   /**
    * Calls any contract function whose authorization the vault must give,
-   * signing every vault authorization entry with `signer`.
+   * signing every authorization entry with `signer`, or with the one given for
+   * its address in `signers`.
    */
-  async invoke(p: { contract: string; method: string; args: xdr.ScVal[]; signer: Signer; feePayer: Keypair }): Promise<WithdrawResult> {
+  async invoke(p: {
+    contract: string;
+    method: string;
+    args: xdr.ScVal[];
+    signer: Signer;
+    signers?: Record<string, Signer>;
+    feePayer: Keypair;
+  }): Promise<WithdrawResult> {
     const req = await this.prepare({ ...p, feePayer: p.feePayer.publicKey() });
     if ("ok" in req) return req;
-    return this.submitPrepared(req, req.payloads.map((h) => p.signer(fromHex(h))), p.feePayer);
+    const signatures = req.payloads.map((h, i) => {
+      const by = entryAddress(xdr.SorobanAuthorizationEntry.fromXDR(req.entries[i], "base64"));
+      return ((by && p.signers?.[by]) || p.signer)(fromHex(h));
+    });
+    return this.submitPrepared(req, signatures, p.feePayer);
   }
 
   /**
@@ -363,7 +417,7 @@ export class Vault {
   }): Promise<PreparedCall | Extract<WithdrawResult, { ok: false }>> {
     const call = { contract: p.contract, method: p.method, args: p.args.map((a) => a.toXDR("base64")) };
     const recorded = await this.server.simulateTransaction(await this.build(call, p.feePayer));
-    if (rpc.Api.isSimulationError(recorded)) return failure(recorded.error, recorded.events) as Extract<WithdrawResult, { ok: false }>;
+    if (rpc.Api.isSimulationError(recorded)) return this.failure(recorded.error, recorded.events) as Extract<WithdrawResult, { ok: false }>;
 
     const validUntil = (await this.server.getLatestLedger()).sequence + (p.validFor ?? 720);
     const payloads: string[] = [];
@@ -403,7 +457,7 @@ export class Vault {
     );
     const unsigned = await this.build(req, feePayer.publicKey(), auth);
     const sim = await this.server.simulateTransaction(unsigned);
-    if (rpc.Api.isSimulationError(sim)) return failure(sim.error, sim.events);
+    if (rpc.Api.isSimulationError(sim)) return this.failure(sim.error, sim.events);
 
     const tx = rpc.assembleTransaction(unsigned, sim).build();
     tx.sign(feePayer);
@@ -429,13 +483,16 @@ export class Vault {
       .build();
   }
 
-  /** Calls a vault function as a classical account that is also the tx source. */
-  private async callAs(account: Keypair, method: string, args: xdr.ScVal[]): Promise<WithdrawResult> {
+  /** Calls a vault function as a role contract, or as a classical account that is also the tx source. */
+  private async callAs(account: Keypair | HybridRole, method: string, args: xdr.ScVal[]): Promise<WithdrawResult> {
+    if ("contract" in account) {
+      return this.invoke({ contract: this.contractId, method, args, signer: account.signer, feePayer: account.feePayer });
+    }
     try {
       const r = await this.sendAs(account, new Contract(this.contractId).call(method, ...args));
       return { ok: true, hash: r.hash, envelopeBytes: r.envelopeBytes, cpuInstructions: r.cpuInstructions };
     } catch (e) {
-      if (e instanceof SimulationFailed) return failure(e.message, e.events);
+      if (e instanceof SimulationFailed) return this.failure(e.message, e.events);
       throw e;
     }
   }
@@ -468,6 +525,22 @@ export class Vault {
     return sent.hash;
   }
 
+  /**
+   * A refusal, named after the vault's error code when the vault raised it.
+   * RPC puts the error in the simulation's diagnostic events. Token contracts
+   * use the same small numbers for other errors, so theirs stay unnamed.
+   */
+  private failure(reason: string, events: xdr.DiagnosticEvent[] = []): WithdrawResult {
+    const vaultId = toHex(new Address(this.contractId).toBuffer());
+    for (const { event } of events) {
+      if (!event.contractId || toHex(event.contractId.toXDR()) !== vaultId) continue;
+      const wire = JSON.stringify(event.toXdrObject(), (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+      const code = Number(/"contractCode":(\d+)/.exec(wire)?.[1]);
+      if (code in VAULT_ERRORS) return { ok: false, reason, error: VAULT_ERRORS[code as keyof typeof VAULT_ERRORS] };
+    }
+    return { ok: false, reason };
+  }
+
   private async read(contract: string, method: string, args: xdr.ScVal[]): Promise<unknown> {
     const tx = new TransactionBuilder(new Account(NULL_ACCOUNT, "0"), {
       fee: BASE_FEE,
@@ -488,19 +561,6 @@ class SimulationFailed extends Error {
     super(message);
     this.events = events;
   }
-}
-
-/**
- * A refusal, named after the vault's error code when there is one. RPC puts
- * the contract's error in the simulation's diagnostic events, not in its text.
- */
-function failure(reason: string, events: xdr.DiagnosticEvent[] = []): WithdrawResult {
-  const wire = JSON.stringify(
-    events.map((d) => d.toXdrObject()),
-    (_k, v) => (typeof v === "bigint" ? v.toString() : v),
-  );
-  const code = Number(/"contractCode":(\d+)/.exec(wire)?.[1] ?? /Error\(Contract, #(\d+)\)/.exec(reason)?.[1]);
-  return { ok: false, reason, error: VAULT_ERRORS[code as keyof typeof VAULT_ERRORS] };
 }
 
 const bytes = (b: Uint8Array) => nativeToScVal(b);

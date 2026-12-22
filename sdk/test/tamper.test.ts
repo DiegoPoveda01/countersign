@@ -1,7 +1,7 @@
 import { Address, Networks, authorizeEntry, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Keypair, Vault, fromHex, generateKeys, hybridSigner, toHex, type PreparedCall } from "../src/index.ts";
+import { Keypair, Vault, fromHex, generateKeys, hybridSigner, reviewPrepared, toHex, type PreparedCall } from "../src/index.ts";
 
 // A prepared withdrawal travels between machines as JSON. These tests change
 // it in transit and check that submitPrepared refuses before anything is sent.
@@ -92,4 +92,48 @@ test("only the fee payer named at prepare time can submit", async () => {
 test("every payload needs its own signature", async () => {
   const req = await prepared();
   await assert.rejects(vault.submitPrepared(req, [], feePayer), /one signature per payload/);
+});
+
+// What a custodian sees before signing: `countersign sign` prints this.
+
+test("a review shows the destination and amount the signatures cover", async () => {
+  const req = await prepared();
+  const review = await reviewPrepared(req);
+  assert.deepEqual(review.transfer, { from: VAULT, to: treasury, amount: 100_000_000n });
+  assert.deepEqual(review.payloads.map(toHex), req.payloads);
+});
+
+test("a review refuses a payload that belongs to another call", async () => {
+  const req = await prepared();
+  req.payloads = ["00".repeat(32)];
+  await assert.rejects(reviewPrepared(req), /payload 1 does not match/);
+});
+
+test("a review refuses entries that differ from the call described", async () => {
+  const req = await prepared();
+  req.entries = [entryFor(thief, 100_000_000n).toXDR("base64")];
+  await assert.rejects(reviewPrepared(req), /authorizes a different call/);
+  const relabeled = await prepared();
+  relabeled.args = transferArgs(treasury, 1n).map((a) => a.toXDR("base64"));
+  await assert.rejects(reviewPrepared(relabeled), /authorizes a different call/);
+});
+
+test("a review refuses a changed expiry, another vault and an empty request", async () => {
+  const later = await prepared();
+  later.validUntil += 1;
+  await assert.rejects(reviewPrepared(later), /payload 1 does not match/);
+  await assert.rejects(reviewPrepared({ ...(await prepared()), vault: SAC }), /not an authorization by vault/);
+  await assert.rejects(reviewPrepared({ ...(await prepared()), entries: [], payloads: [] }), /nothing to sign/);
+});
+
+test("a request rewritten from end to end shows the thief's address", async () => {
+  const req = await prepared();
+  const entry = entryFor(thief, 100_000_000n);
+  await authorizeEntry(entry, async (_p, hash) => {
+    req.payloads = [toHex(hash)];
+    return { signatureScVal: xdr.ScVal.scvVoid() };
+  }, req.validUntil, Networks.TESTNET);
+  req.entries = [entry.toXDR("base64")];
+  req.args = transferArgs(thief, 100_000_000n).map((a) => a.toXDR("base64"));
+  assert.equal((await reviewPrepared(req)).transfer?.to, thief);
 });
