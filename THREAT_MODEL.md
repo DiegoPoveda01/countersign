@@ -1,6 +1,6 @@
 # Threat model
 
-What the Countersign vault defends against, what it does not, and where each rule lives in [`contracts/vault/src/lib.rs`](contracts/vault/src/lib.rs). Not audited.
+What the Countersign vault defends against, what it does not, and where each rule lives in [`contracts/vault/src/lib.rs`](contracts/vault/src/lib.rs) and [`contracts/role/src/lib.rs`](contracts/role/src/lib.rs). Not audited.
 
 ## What is protected
 
@@ -12,27 +12,30 @@ The funds the vault holds as a Soroban custom account. Customers' balances are a
 |---|---|---|
 | Ed25519 key + ML-DSA-65 key (both together) | withdraw by `transfer` of the vault's own funds, within the policy; change the policy; rotate keys and cancel a recovery while not frozen; ask to unfreeze, which applies after `delay` | anything with one key alone; rotate, cancel a recovery or unfreeze at once while frozen |
 | Guardian | freeze (which also cancels a waiting unfreeze); veto a pending destination, limit raise or recovery | move funds, unfreeze, change keys |
-| Recovery address | propose new keys, installed after `delay` | move funds; install keys before `delay`, or after the current keys or the guardian cancel |
+| Recovery address | propose new keys, installed after `delay`; replace the guardian, only together with both vault keys | move funds; install keys before `delay`, or after the current keys or the guardian cancel |
 | Fee payer | pay the transaction fee | move funds or change anything |
 
-`delay`, the guardian and the recovery address are fixed at deploy. The contract has no upgrade function, so no one can replace its code.
+`delay` (more than 0, at most 30 days) and the recovery address are fixed at deploy; the guardian and the recovery address must differ. The vault accepts any Stellar address for these two roles. The demo and the CLI (given a `.json` of public keys) deploy each as a `countersign-role` account, which needs its own Ed25519 and ML-DSA-65 signatures. **A plain `G…` account in either role is quantum-vulnerable**: whoever forges the recovery address's signature can propose their own keys. The contract has no upgrade function, so no one can replace its code.
 
 ## Attacks and what stops them
 
 | Attacker has | Wants to | Result | Where |
 |---|---|---|---|
 | The Ed25519 key, or a quantum computer that derives it from the public key | withdraw | refused: the ML-DSA-65 signature is checked on every authorization | `__check_auth`, test `stolen_ed25519_key_alone_is_rejected` |
+| A quantum computer that derives the Ed25519 keys of the guardian and the recovery address | propose their own keys, or freeze and veto | refused when the roles are `countersign-role` accounts: ML-DSA-65 is checked there too | `contracts/role`, `npm run demo` ("recovery's Ed25519 key alone") |
 | The ML-DSA-65 key | withdraw | refused: the Ed25519 signature is checked too | test `ml_dsa_key_alone_is_rejected` |
 | Both keys | send funds to their own address | refused, `DestinationNotAllowed`. Adding a destination waits `delay` (24 h on the deployed vaults); the guardian can veto it in that time | `check_destination`, `allow`, `veto` |
+| Both keys | send to an approved exchange account under their own muxed id | refused, `DestinationNotAllowed`: a muxed address needs its own approval | test `muxed_destination_needs_its_own_approval` |
 | Both keys | drain the allowed destinations quickly | at most the daily limit per asset per UTC day; raising the limit waits `delay` and can be vetoed | `spend`, `set_limit` |
 | Both keys | sign an `approve`, `burn` or any call other than `transfer` | refused, `NotPermitted` | `__check_auth` |
 | A contract that asks for the vault's authorization | move someone else's funds in the vault's name | refused, `NotPermitted`: `from` must be the vault | test `transfer_of_someone_elses_funds_is_refused` |
 | Both keys | split a withdrawal into several transfers in one authorization | they add up against the same daily limit | test `transfers_in_one_authorization_share_the_daily_limit` |
 | Both keys, after the guardian freezes | unfreeze, rotate the keys, or cancel the recovery that would replace them | rotate and cancel are refused, `Frozen`; unfreezing is refused while a recovery waits, `RecoveryPending`, and otherwise applies after `delay`, which a new freeze cancels. The recovery address installs new keys after `delay` | test `stolen_keys_cannot_outrun_a_freeze_and_a_recovery` |
+| Both keys, with an unfreeze already waiting when the recovery starts | let it open the vault before the new keys install | the recovery cancels the waiting unfreeze | test `a_recovery_cancels_an_unfreeze_requested_before_it` |
 | Both keys | move an asset with no limit set | refused, `OverDailyLimit` (an asset's limit starts at 0) | test `asset_without_a_limit_cannot_leave` |
 | A signed withdrawal, intercepted | change the destination, amount or expiry | the signatures no longer verify; the SDK also refuses before sending | Soroban auth payload, `sdk/test/tamper.test.ts` |
 | A signed withdrawal, intercepted | replay it | refused by the Soroban auth nonce and the signature's expiration ledger | protocol |
-| The guardian's key | steal funds | cannot; can freeze, which both keys undo after `delay`, and veto changes and recoveries | `freeze`, `unfreeze`, `veto` |
+| The guardian's key | steal funds | cannot; can freeze, which both keys undo after `delay`, and veto changes and recoveries. The vault's keys and the recovery address together replace a hostile guardian at once | `replace_guardian`, test `keys_and_recovery_together_replace_a_hostile_guardian` |
 | The recovery address's key | take over the vault | proposes new keys; they install after `delay` unless the current keys (when not frozen) or the guardian cancel. Someone must watch for the `recovery` event | `start_recovery`, `cancel_recovery`, test `guardian_vetoes_a_recovery` |
 | The fee payer's key | anything | nothing; it only pays the fee | protocol |
 
@@ -40,11 +43,12 @@ The funds the vault holds as a Soroban custom account. Customers' balances are a
 
 - **Both keys stolen, before anyone notices.** Until the guardian freezes, the thief can withdraw up to the daily limit to destinations already on the list, and can rotate the keys. The list is meant to hold only the custodian's own accounts (treasury, cold storage, exchange accounts), so this moves funds between them rather than to the thief. After a freeze the recovery address takes the vault back. Keep the keys on separate machines and people; the CLI's split signing is built for that.
 - **Guardian and recovery address both compromised.** Together they can install new keys without the current ones. Keep them with different parties.
-- **The mainnet vault** runs the first version of the contract, before the freeze locks: there, both keys can still unfreeze, rotate and cancel a recovery at once.
+- **Both vault keys and the recovery address compromised.** Together they can replace the guardian, and then nothing vetoes them. A recovery address kept offline makes this the hardest combination to collect.
+- **The mainnet vault** runs the first version of the contract, before the freeze locks: there, both keys can still unfreeze, rotate and cancel a recovery at once. Its guardian and recovery are plain Ed25519 accounts, and an approved account there covers all its muxed ids.
 - **The allowed destinations themselves.** If an allowed account is compromised, funds sent there within the limit are lost. The policy limits where and how fast funds go; it does not secure what is on the other side.
 - **Midnight boundary.** The limit is per UTC day, so up to twice the limit can leave across midnight.
 - **Key storage.** The SDK and CLI write keys as JSON files. A production custodian would keep them in HSMs or separate signing services; neither is part of this project.
-- **Client libraries.** Signing uses `@noble/post-quantum` and `@stellar/stellar-sdk`. A compromised machine can show one withdrawal and sign another. The request file holds the call in plain XDR, so each custodian can decode what they sign, but there is no hardware display.
+- **Client libraries.** Signing uses `@noble/post-quantum` and `@stellar/stellar-sdk`. A compromised machine can show one withdrawal and sign another. The CLI's `sign` recomputes the payload and shows the amount, destination and expiry it authorizes, so a request file altered on the way is caught; a compromised signing machine is not, and there is no hardware display.
 - **Per-customer balances.** The contract does not track them. A wrong indexer shows wrong balances; it cannot move funds.
 - **State expiry.** Storage entries are extended on every use for about 30 days. A vault left unused longer may need its entries restored before the next withdrawal.
 - **Host implementation.** ML-DSA-65 verification runs in the Stellar host (CAP-87, Protocol 30). A bug there is outside this contract.
