@@ -22,7 +22,7 @@ How to build, test and run Countersign. For people and coding agents alike.
 | Mainnet run (spends real XLM, about 20) | `cd sdk && COUNTERSIGN_PAYER_SECRET=S... npm run mainnet` | a funded mainnet account; ask the owner first |
 | Check the published evidence | `cd sdk && npm run verify` | network access only |
 | CLI | `cd sdk && npm run cli -- <command>` (run with no command for usage) | |
-| Site | `cd web && npm install && npm run dev` | |
+| Site | `cd web && npm install && npm ci --prefix ../sdk && npm run dev` | the site imports the SDK |
 | Site checks | `cd web && npx eslint . && npm run build && npx tsc --noEmit` | |
 
 ## Environment variables
