@@ -39,13 +39,18 @@ export default function Home() {
             <span className="text-[17px] font-semibold tracking-[-0.02em]">Countersign</span>
           </a>
           <nav className="hidden gap-7 text-sm text-muted md:flex">
+            <a href="#sandbox">Try it</a>
             <a href="#how">How it works</a>
             <a href="#policy">Policy</a>
             <a href="#integrate">Integrate</a>
             <a href="#evidence">Evidence</a>
-            <a href="#sandbox">Try it</a>
           </nav>
-          <span className="rounded-md border border-[#1F3A2C] px-2 py-1 font-mono text-xs text-green">testnet + mainnet</span>
+          <div className="flex items-center gap-4">
+            <a href="https://github.com/DiegoPoveda01/countersign" target="_blank" rel="noreferrer" className="py-1 text-sm text-muted">
+              GitHub
+            </a>
+            <span className="hidden rounded-md border border-[#1F3A2C] px-2 py-1 font-mono text-xs text-green sm:inline">testnet + mainnet</span>
+          </div>
         </div>
       </header>
 
@@ -53,9 +58,27 @@ export default function Home() {
         <VaultStory />
         <BuiltOn />
 
+        <section id="sandbox" className="border-b border-line">
+          <div className={`${wrap} grid gap-12 [&>*]:min-w-0 py-28 lg:grid-cols-[1fr_1.2fr]`}>
+            <div>
+              <Eyebrow n="01">Try it</Eyebrow>
+              <Words text="Break it yourself." className={h2} />
+              <Reveal delay={0.15}>
+                <p className={lead}>
+                  Make a vault of your own on testnet, then play the thief. Your keys are generated in this tab and never
+                  leave it. Every result is a real transaction or a real refusal from the contract.
+                </p>
+              </Reveal>
+            </div>
+            <Reveal delay={0.1}>
+              <SandboxLauncher />
+            </Reveal>
+          </div>
+        </section>
+
         <section id="how" className="border-b border-line">
           <div className={`${wrap} py-28`}>
-            <Eyebrow n="01">How it works</Eyebrow>
+            <Eyebrow n="02">How it works</Eyebrow>
             <Words text="How a coin gets in, and how it gets out." className={h2} />
             <Reveal delay={0.15}>
               <p className={lead}>
@@ -83,7 +106,7 @@ export default function Home() {
               ))}
             </ol>
 
-            <div className="mt-24 grid gap-10 lg:grid-cols-[1fr_1.4fr]">
+            <div className="mt-24 grid gap-10 [&>*]:min-w-0 lg:grid-cols-[1fr_1.4fr]">
               <div>
                 <Words as="h3" text="The price of the second key" className="text-2xl font-semibold tracking-[-0.02em]" />
                 <Reveal delay={0.1}>
@@ -99,16 +122,16 @@ export default function Home() {
         </section>
 
         <section id="integrate" className="border-b border-line">
-          <div className={`${wrap} grid gap-12 py-28 lg:grid-cols-[1fr_1.3fr]`}>
-            <div>
-              <Eyebrow n="02">Integrate</Eyebrow>
+          <div className={`${wrap} grid gap-12 [&>*]:min-w-0 py-28 lg:grid-cols-[1fr_1.3fr]`}>
+            <div className="min-w-0">
+              <Eyebrow n="03">Integrate</Eyebrow>
               <Words text="Two signatures, one call." className={h2} />
               <Reveal delay={0.15}>
                 <p className={lead}>The SDK builds the authorization, signs it with both keys and submits the transaction.</p>
                 <p className="mt-7 inline-flex rounded-lg border border-line-2 bg-ink/70 px-3.5 py-2.5 font-mono text-[13px] text-soft">
-                  npm install countersign-sdk
+                  npm install ./countersign/sdk
                 </p>
-                <p className="mt-3 font-mono text-xs text-faint">Package not on npm yet. It ships with the repo.</p>
+                <p className="mt-3 font-mono text-xs text-faint">From a clone of the repo. The package is not on npm.</p>
                 <p className="mt-9 max-w-[440px] text-[15px] leading-relaxed text-muted">
                   The two keys can live on different machines. The CLI writes the request to a file and each custodian
                   signs it with one key.
@@ -121,12 +144,12 @@ export default function Home() {
                 </pre>
               </Reveal>
             </div>
-            <Reveal delay={0.1} className="flex flex-col gap-5">
+            <Reveal delay={0.1} className="flex min-w-0 flex-col gap-5">
             <div className="overflow-hidden rounded-xl border border-line-2 bg-panel">
               <p className="border-b border-line-2 px-5 py-3.5 font-mono text-[13px] text-soft">withdraw.ts</p>
               <pre className="overflow-x-auto px-5 py-5 font-mono text-[13px] leading-[1.75] text-soft">
                 <span className="text-faint">import</span> {"{ Vault, hybridSigner }"} <span className="text-faint">from</span>{" "}
-                <span className="text-accent">&quot;countersign-sdk&quot;</span>;{"\n\n"}
+                <span className="text-accent">&quot;countersign-vault-sdk&quot;</span>;{"\n\n"}
                 <span className="text-faint">const</span> vault = Vault.connect({"{ contractId: VAULT_ID });\n\n"}
                 <span className="text-faint">{"// customer 1003 deposits here"}</span>
                 {"\nvault.depositAddress("}<span className="text-accent">1003n</span>{");\n\n"}
@@ -147,9 +170,9 @@ export default function Home() {
         </section>
 
         <section id="policy" className="border-b border-line">
-          <div className={`${wrap} grid gap-12 py-28 lg:grid-cols-[1fr_1.3fr]`}>
+          <div className={`${wrap} grid gap-12 [&>*]:min-w-0 py-28 lg:grid-cols-[1fr_1.3fr]`}>
             <div>
-              <Eyebrow n="03">Policy</Eyebrow>
+              <Eyebrow n="04">Policy</Eyebrow>
               <Words text="Both keys are not enough on their own." className={h2} />
               <Reveal delay={0.15}>
                 <p className={lead}>
@@ -182,7 +205,7 @@ export default function Home() {
           <div className={`${wrap} py-28`}>
             <div className="flex flex-wrap items-end justify-between gap-8">
               <div>
-                <Eyebrow n="04">Evidence</Eyebrow>
+                <Eyebrow n="05">Evidence</Eyebrow>
                 <Words text="Don’t trust the page. Check the ledger." className={h2} />
                 <Reveal delay={0.15}>
                   <p className={lead}>Each hash below opens on stellar.expert.</p>
@@ -253,11 +276,11 @@ export default function Home() {
                 {VAULT_ID}
               </a>
             </p>
-            <div className="mt-20 grid gap-10 lg:grid-cols-[1fr_1.6fr]">
+            <div className="mt-20 grid gap-10 [&>*]:min-w-0 lg:grid-cols-[1fr_1.6fr]">
               <div>
                 <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-text">Also on mainnet, with real XLM.</h3>
                 <p className="mt-4 max-w-[420px] text-[15px] leading-relaxed text-muted">
-                  The same contract, a smaller run. Each refusal is set up so the token transfer itself would succeed:
+                  The first version of the contract, before the freeze locks, in a smaller run. Each refusal is set up so the token transfer itself would succeed:
                   the destination exists and the vault holds enough. Only the policy says no.
                 </p>
                 <p className="mt-4 max-w-[420px] font-mono text-xs leading-relaxed text-faint">
@@ -296,7 +319,7 @@ export default function Home() {
                 </p>
               </Reveal>
             </div>
-            <div className="mt-20 grid gap-10 lg:grid-cols-[1fr_1.6fr]">
+            <div className="mt-20 grid gap-10 [&>*]:min-w-0 lg:grid-cols-[1fr_1.6fr]">
               <div>
                 <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-text">One contract, a ledger per customer.</h3>
                 <p className="mt-4 max-w-[420px] text-[15px] leading-relaxed text-muted">
@@ -313,13 +336,12 @@ export default function Home() {
 
         <section id="compare" className="border-b border-line">
           <div className={`${wrap} py-28`}>
-            <Eyebrow n="05">Compared</Eyebrow>
+            <Eyebrow n="06">Compared</Eyebrow>
             <Words text="Why not wait?" className={h2} />
             <Reveal delay={0.15}>
               <p className={lead}>
                 Every account&apos;s public key is already on the ledger. The day a quantum computer can turn one into a
-                private key, a wallet guarded only by Ed25519 is open, and moving an omnibus wallet takes a custodian
-                months. NIST marks signatures like Ed25519 deprecated after 2030 and disallowed after 2035. Countersign
+                private key, a wallet guarded only by Ed25519 is open. NIST marks signatures like Ed25519 deprecated after 2030 and disallowed after 2035. Countersign
                 keeps Ed25519 as well, in case the new scheme is the one that breaks.
               </p>
               <p className={`${lead} mt-4`}>
@@ -327,8 +349,8 @@ export default function Home() {
                 <a href="https://stellar.org/quantum-readiness" target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
                   quantum readiness
                 </a>
-                ). That protects the keys. Countersign works now, and adds what a signer does not: a policy the chain
-                enforces, and a deposit address per customer without an account per customer.
+                ). That protects the keys. It does not help once the keys are stolen. Countersign works now, and its limits,
+                allowlist and delays still hold when every key is in the wrong hands.
               </p>
             </Reveal>
             <Reveal delay={0.1}>
@@ -367,26 +389,8 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="sandbox" className="border-b border-line">
-          <div className={`${wrap} grid gap-12 py-28 lg:grid-cols-[1fr_1.2fr]`}>
-            <div>
-              <Eyebrow n="06">Try it</Eyebrow>
-              <Words text="Break it yourself." className={h2} />
-              <Reveal delay={0.15}>
-                <p className={lead}>
-                  Make a vault of your own on testnet, then play the thief. Your keys are generated in this tab and never
-                  leave it. Every result is a real transaction or a real refusal from the contract.
-                </p>
-              </Reveal>
-            </div>
-            <Reveal delay={0.1}>
-              <SandboxLauncher />
-            </Reveal>
-          </div>
-        </section>
-
         <section>
-          <div className={`${wrap} grid items-center gap-12 py-32 lg:grid-cols-[1.2fr_1fr]`}>
+          <div className={`${wrap} grid items-center gap-12 [&>*]:min-w-0 py-32 lg:grid-cols-[1.2fr_1fr]`}>
             <div>
               <Eyebrow n="07">Next</Eyebrow>
               <Words
@@ -442,11 +446,11 @@ export default function Home() {
 }
 
 const COMPARE = [
-  ["A quantum computer derives the Ed25519 key", "no, funds move", "no, the chain still checks Ed25519", "yes, still safe", "yes, once live", "yes, still safe"],
+  ["A quantum computer derives the Ed25519 key", "no, funds move", "only if it signs with ML-DSA too", "yes, still safe", "yes, once live", "yes, still safe"],
   ["A flaw is found in ML-DSA", "yes, not used", "yes, not used", "no, funds move", "yes, if it also requires Ed25519", "yes, Ed25519 still needed"],
   ["One stolen key", "yes, below the threshold", "yes, one share", "no, funds move", "yes, below the threshold", "yes, both keys needed"],
   ["Allowlist, daily limit, 24 h delay", "no, thresholds only", "off chain, set by the vendor", "no", "no, thresholds only", "yes, in the contract"],
-  ["A deposit address per customer", "an account each, or memos", "an account each, or memos", "an account each, or memos", "an account each, or memos", "yes, muxed, one contract"],
+  ["A deposit address per customer", "yes, M… addresses", "yes, M… addresses", "only if it uses CAP-84", "yes, M… addresses", "yes, W… addresses (CAP-84)"],
   ["Available", "today", "today", "a contract like this one", "planned, Q1 2027", "today, testnet and mainnet"],
   ["Fee per withdrawal", "0.00001 XLM", "0.00001 XLM plus the vendor", "a contract like this one", "to be announced", `${MAINNET.costs.withdrawal} XLM`],
 ] as const;

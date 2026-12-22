@@ -13,9 +13,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://countersign-vault.vercel.app"),
   title: "Countersign: quantum-safe custody on Stellar",
   description:
-    "One Soroban vault, a deposit address per customer (CAP-84), and withdrawals that need Ed25519 and ML-DSA-65 signatures (CAP-87).",
+    "Steal both keys and you still can't rob it: Ed25519 and ML-DSA-65 signatures on every withdrawal, and limits the contract enforces.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

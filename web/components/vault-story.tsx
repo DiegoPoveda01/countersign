@@ -395,18 +395,18 @@ function StepText({ step }: { step: number }) {
         aria-hidden={step !== 0}
       >
         <h1 className="text-[clamp(38px,min(5.6vw,8.6svh),76px)] leading-[0.98] font-semibold tracking-[-0.045em]">
-          Custody that survives the quantum computer.
+          <span className="block">Steal both keys.</span> You still can’t rob it.
         </h1>
         <p className="mt-6 max-w-[540px] text-[17px] leading-relaxed text-muted lg:text-[19px]">
-          One Soroban vault holds every customer’s coins. Each customer gets their own deposit address, and nothing leaves
-          without two signatures: Ed25519, and ML‑DSA‑65, which a quantum computer can’t forge.
+          Quantum‑safe custody on Stellar. Every withdrawal needs an Ed25519 and an ML‑DSA‑65 signature. Even with both, coins
+          only go to approved addresses, up to a daily limit, and a new address waits 24 hours for the guardian’s veto.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <a href="#evidence" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-medium text-ink">
-            Check it on the ledger
+          <a href="#sandbox" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-medium text-ink">
+            Try to rob one
           </a>
-          <a href="#how" className="inline-flex min-h-11 items-center rounded-lg border border-line-2 px-5 font-medium">
-            How it works
+          <a href="#evidence" className="inline-flex min-h-11 items-center rounded-lg border border-line-2 px-5 font-medium">
+            Check it on the ledger
           </a>
         </div>
         <p className="mt-10 font-mono text-[13px] text-faint">Scroll to try the door.</p>
