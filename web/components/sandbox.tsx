@@ -11,6 +11,7 @@ import {
   publicKeys,
   type VaultKeys,
   type WithdrawResult,
+  VAULT_ERRORS,
 } from "countersign-vault-sdk";
 import { WASM_HASH, contractUrl, short, txUrl } from "@/lib/evidence";
 
@@ -19,7 +20,8 @@ import { WASM_HASH, contractUrl, short, txUrl } from "@/lib/evidence";
 
 const XLM = 10_000_000n;
 
-type Line = { label: string; state: "run" | "ok" | "no" | "error"; detail?: string; hash?: string };
+// `at` is the button a line belongs to; the setup lines have none. `raw` is what the RPC answered.
+type Line = { label: string; state: "run" | "ok" | "no" | "error"; detail?: string; hash?: string; raw?: string; at?: number };
 type Ctx = { vault: Vault; keys: VaultKeys; payer: Keypair; treasury: string; outsider: string };
 type Outcome = { result: WithdrawResult; before?: { label: string; hash: string } };
 
@@ -69,6 +71,12 @@ function refusal(r: Extract<WithdrawResult, { ok: false }>) {
   if (r.error) return `${WHY[r.error] ?? "refused by the vault"} (${r.error})`;
   if (/InvalidAction/.test(r.reason)) return "the ML-DSA-65 signature is missing (Error(Auth, InvalidAction))";
   return r.reason.split("\n")[0].slice(0, 120);
+}
+
+/** What the RPC answered. The vault's own error is in the diagnostic events, not in the message. */
+function answer(r: { reason: string; error?: string }) {
+  const code = Object.entries(VAULT_ERRORS).find(([, name]) => name === r.error)?.[0];
+  return code ? `Error in the vault's event: Error(Contract, #${code}), ${r.error}\nMessage: ${r.reason}` : `Message: ${r.reason}`;
 }
 
 const message = (e: unknown) => String((e as { message?: string })?.message ?? e).slice(0, 160);
@@ -142,14 +150,16 @@ export default function Sandbox() {
     if (!ctx) return;
     setBusy(true);
     setUsed((u) => [...u, i]);
-    push({ label: ATTACKS[i].label, state: "run" });
+    setLines((ls) => ls.filter((l) => l.at !== i)); // a retry replaces the failed try
+    push({ label: i === LAST ? "Guardian freezes the vault" : "Asking the vault", state: "run", at: i });
     try {
       const { result, before } = await ATTACKS[i].run(ctx);
       if (before) settle({ label: before.label, state: "ok", hash: before.hash });
-      if (before) push({ label: "Withdraw 10 XLM with both keys", state: "run" });
-      settle(result.ok ? { state: "ok", detail: "released", hash: result.hash } : { state: "no", detail: refusal(result) });
+      if (before) push({ label: "Withdraw 10 XLM with both keys", state: "run", at: i });
+      settle(result.ok ? { state: "ok", label: "Released", hash: result.hash } : { state: "no", label: refusal(result), raw: answer(result) });
     } catch (e) {
       settle({ state: "error", detail: message(e) });
+      setUsed((u) => u.filter((n) => n !== i));
     } finally {
       setBusy(false);
     }
@@ -157,29 +167,9 @@ export default function Sandbox() {
 
   return (
     <div className="rounded-xl border border-line-2 bg-panel/80 p-5 font-mono text-[13px]">
-      <ol className="space-y-2.5" aria-live="polite">
-        {lines.map((l, i) => (
-          <li key={i} className="grid grid-cols-[1.25rem_1fr] gap-2">
-            <span className={l.state === "ok" || l.state === "no" ? "text-green" : l.state === "run" ? "text-accent" : "text-red"}>
-              {l.state === "ok" || l.state === "no" ? "✓" : l.state === "run" ? "…" : "✕"}
-            </span>
-            <span className="text-soft">
-              {l.label}
-              {l.detail && <span className={l.state === "error" ? "text-red" : "text-green"}> · {l.state === "no" ? `Blocked: ${l.detail}` : l.detail}</span>}
-              {l.hash && (
-                <>
-                  {" · "}
-                  <a href={txUrl(l.hash)} target="_blank" rel="noreferrer" className="text-faint underline decoration-line-2 underline-offset-4">
-                    {short(l.hash)}
-                  </a>
-                </>
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <Lines lines={lines.filter((l) => l.at === undefined)} />
 
-      {!ctx && !busy && lines.some((l) => l.state === "error") && (
+      {!ctx && !busy && lines.length > 0 && (
         <button type="button" onClick={setup} className="mt-4 rounded-lg border border-line-2 px-4 py-2 text-soft">
           Try again
         </button>
@@ -195,18 +185,20 @@ export default function Sandbox() {
           </p>
           <div className="mt-5 grid gap-2">
             {ATTACKS.map((a, i) => (
-              <button
-                key={a.label}
-                type="button"
-                onClick={() => attack(i)}
-                disabled={busy || used.includes(i) || (i === LAST && used.length < LAST)}
-                className="rounded-lg border border-line-2 px-4 py-2.5 text-left text-soft transition-colors hover:border-accent disabled:opacity-40 disabled:hover:border-line-2"
-              >
-                {a.label}
-              </button>
+              <div key={a.label}>
+                <button
+                  type="button"
+                  onClick={() => attack(i)}
+                  disabled={busy || used.includes(i) || (i === LAST && used.length < LAST)}
+                  className="w-full rounded-lg border border-line-2 px-4 py-2.5 text-left text-soft transition-colors hover:border-accent disabled:opacity-50 disabled:hover:border-line-2"
+                >
+                  {a.label}
+                </button>
+                <Lines lines={lines.filter((l) => l.at === i)} className="px-4 py-3 empty:hidden" />
+              </div>
             ))}
           </div>
-          {used.length < ATTACKS.length ? (
+          {busy || used.length < ATTACKS.length ? (
             <p className="mt-4 text-xs text-faint">The freeze unlocks after the other four: a frozen vault refuses everything. Reloading the page loses these keys.</p>
           ) : (
             <div className="mt-5 flex flex-wrap items-center gap-4">
@@ -219,5 +211,43 @@ export default function Sandbox() {
         </>
       )}
     </div>
+  );
+}
+
+function Lines({ lines, className = "" }: { lines: Line[]; className?: string }) {
+  return (
+    <ol className={`space-y-2.5 ${className}`} aria-live="polite">
+      {lines.map((l, i) => (
+        <li key={i} className="flex gap-3">
+          {l.state === "no" ? (
+            <span className="h-fit shrink-0 rounded border border-red px-1.5 text-[11px] leading-[18px] font-medium text-red">BLOCKED</span>
+          ) : (
+            <span className={l.state === "ok" ? "text-green" : l.state === "run" ? "text-accent" : "text-red"}>
+              {l.state === "ok" ? "✓" : l.state === "run" ? "…" : "✕"}
+            </span>
+          )}
+          <div className="min-w-0 text-soft">
+            {l.label}
+            {l.detail && <span className="text-red"> · {l.detail}</span>}
+            {l.hash && (
+              <>
+                {" · "}
+                <a href={txUrl(l.hash)} target="_blank" rel="noreferrer" className="text-faint underline decoration-line-2 underline-offset-4">
+                  {short(l.hash)}
+                </a>
+              </>
+            )}
+            {l.raw && (
+              <details className="mt-1.5 text-xs text-faint">
+                <summary className="cursor-pointer">Simulated by the public RPC, never submitted</summary>
+                <pre className="mt-2 max-h-48 overflow-auto rounded-md border border-line bg-ink p-3 text-[11px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {l.raw}
+                </pre>
+              </details>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
