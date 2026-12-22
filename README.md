@@ -4,17 +4,17 @@ Quantum-safe custody for exchanges and custodians on Stellar. One Soroban vault 
 
 - **Deposits (CAP-84).** Each customer gets a muxed deposit address: the vault's contract id plus a 64-bit customer id (`W…`). The transfer event names the customer (`to_muxed_id`), so balances per customer come straight from chain events. No account per customer, no reserves.
 - **Withdrawals (CAP-87).** The vault is a custom account. Its `__check_auth` requires an Ed25519 signature **and** an ML-DSA-65 (FIPS 204) signature over the same payload, both verified on chain (`ed25519_verify`, `ml_dsa_65_verify`, Protocol 30).
-- **Policy, on chain.** Both signatures are not enough on their own. A withdrawal must also go to an approved destination, fit a daily limit and find the vault open. Loosening the policy waits 24 hours; a guardian can freeze the vault and veto changes but never move funds; a recovery address can install new keys after the delay unless the current keys cancel.
+- **Policy, on chain.** Both signatures are not enough on their own. A withdrawal must also go to an approved destination, fit a daily limit and find the vault open. Loosening the policy waits 24 hours; a guardian can freeze the vault and veto changes but never move funds; a recovery address can install new keys after the delay. If both keys are stolen, the guardian's freeze holds: while frozen the keys cannot rotate, cancel a recovery or unfreeze at once.
 
 Built for Stellar Hacks: Full Orbit (2026). **Testnet and a small mainnet deployment; not audited.** Live site: https://countersign-vault.vercel.app
 
 ## Why
 
-**The problem.** Exchanges keep customer funds in omnibus wallets guarded by a single Ed25519 key. A quantum computer that breaks Ed25519 can forge that signature and empty the wallet, and today's funds are already exposed: addresses and public keys are on the ledger for anyone to record now and attack later. Key theft is the same failure without the quantum computer.
+**The problem.** Exchanges keep customer funds in omnibus wallets guarded by Ed25519 keys: one key, or a threshold of several. A quantum computer that breaks Ed25519 can forge every one of those signatures and empty the wallet, and today's funds are already exposed: addresses and public keys are on the ledger for anyone to record now and attack later. Key theft is the same failure without the quantum computer.
 
 **Who it is for.** Custodians, exchanges, wallets and treasuries on Stellar that hold funds for many customers and have to answer "what happens if the key leaks?" to auditors and regulators.
 
-**Why now.** Protocol 30 added on-chain ML-DSA-65 verification (CAP-87) and muxed contract addresses (CAP-84). Before it, a post-quantum vault with per-customer deposit addresses could not be built on Stellar. NIST standardised ML-DSA in 2024 and plans to deprecate quantum-vulnerable signatures from 2030, so custodians are planning the move now.
+**Why now.** Protocol 30 added on-chain ML-DSA-65 verification (CAP-87) and muxed contract addresses (CAP-84). Before it, a post-quantum vault with per-customer deposit addresses could not be built on Stellar. NIST standardised ML-DSA in 2024, and [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) marks quantum-vulnerable signatures such as EdDSA deprecated after 2030 and disallowed after 2035, so custodians are planning the move now. Stellar's own [quantum-readiness plan](https://stellar.org/quantum-readiness) adds post-quantum signers to classic accounts later; Countersign works today and adds what a signer alone does not: on-chain policy and per-customer deposit addresses without per-customer accounts.
 
 ## Run the demo (one command)
 
@@ -29,8 +29,9 @@ It creates throwaway testnet accounts (funded by friendbot), deploys a fresh vau
 1. Three customers deposit to their own `W…` addresses.
 2. A withdrawal signed with Ed25519 alone is refused; with both keys it is released.
 3. With both keys: an unapproved destination, an amount over the daily limit, and a destination still in its 24 h wait are each refused, by name.
-4. The guardian vetoes the pending destination, freezes the vault (withdrawals refused) and both keys unfreeze it.
-5. The recovery address proposes new keys; installing them early is refused, and the current keys cancel.
+4. The guardian vetoes the pending destination and freezes the vault (withdrawals refused).
+5. The recovery address proposes new keys. Installing them early is refused, and while the vault is frozen both keys together can neither cancel the recovery nor unfreeze.
+6. The guardian vetoes the recovery and both keys ask to unfreeze, which applies 24 h later.
 
 It writes [`evidence/testnet.json`](evidence/testnet.json). Keys go to `.keys/` (git-ignored, testnet only). If you have built the contract (`stellar contract build`), the demo uploads your WASM; otherwise it reuses the WASM already on testnet.
 
@@ -46,47 +47,49 @@ cd sdk && npm install && npm run verify
 ok    vault stores the published Ed25519 and ML-DSA-65 keys
 ok    vault enforces the published policy (daily limit, treasury, guardian, recovery, delay)  (5 XLM a day, 24 h delay)
 ok    deposit 1001: address belongs to the vault
-ok    deposit 1001: tx 3f6b4667 succeeded
+ok    deposit 1001: tx a9c57981 succeeded
 ...
-ok    guardian freeze: tx e1aff43a succeeded
-ok    cancel recovery (both keys): tx 15220fa0 succeeded
+ok    guardian vetoes the recovery: tx e127c749 succeeded
+ok    unfreeze (pending 24 h): tx a1028669 succeeded
 ok    withdrawal without the ML-DSA-65 signature is refused now  (HostError: Error(Auth, InvalidAction))
 ok    withdrawal signed with the wrong pair of keys is refused now  (HostError: Error(Auth, InvalidAction))
-ok    vault balance  (15 XLM)
-ok    per-customer deposits rebuilt from chain events match the evidence  (1001: 5, 1002: 10, 1003: 3 XLM, withdrawn 3)
+ok    vault balance  (16 XLM)
+ok    per-customer deposits rebuilt from chain events match the evidence  (1001: 5, 1002: 10, 1003: 3 XLM, withdrawn 2)
 all checks passed
 ```
 
 ## Testnet evidence
 
-Vault [`CAINXI2O…2QQ7`](https://stellar.expert/explorer/testnet/contract/CAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2QQ7), from the run recorded in [`evidence/testnet.json`](evidence/testnet.json).
+Vault [`CCKZB2HG…P63K`](https://stellar.expert/explorer/testnet/contract/CCKZB2HGZBP4GPWC4BNMI5G4UHVJC6LERDRABOOZ4IY5UHFPSH3EP63K) (WASM `ef5f7c80…`), from the run recorded in [`evidence/testnet.json`](evidence/testnet.json).
 
 | What | Result | Transaction |
 |---|---|---|
-| Deposit, customer 1001, 5 XLM | credited by `to_muxed_id` | [`3f6b4667…1c9a`](https://stellar.expert/explorer/testnet/tx/3f6b46674bab00b125f056197dd586cff6d91d2979b0f68c262ac426c10d1c9a) |
-| Deposit, customer 1002, 10 XLM | credited by `to_muxed_id` | [`93968486…5e62`](https://stellar.expert/explorer/testnet/tx/93968486c01eb5fd0faf6ee14cdd8fa76a78dbf79c0bbfaf394c210fdb2c5e62) |
-| Deposit, customer 1003, 3 XLM | credited by `to_muxed_id` | [`b5836121…0eb2`](https://stellar.expert/explorer/testnet/tx/b58361214c1e94e574f2e32daef0c99b1f43132b344610711768c627c70d0eb2) |
+| Deposit, customer 1001, 5 XLM | credited by `to_muxed_id` | [`a9c57981…8782`](https://stellar.expert/explorer/testnet/tx/a9c57981bbe5a7c879fc99e82372509af11763e764e23c7c607664a0bc858782) |
+| Deposit, customer 1002, 10 XLM | credited by `to_muxed_id` | [`74cd0486…cfe2`](https://stellar.expert/explorer/testnet/tx/74cd0486e666c2f72c95331b14c12c7f0e5b96b70806795136e14c8cea49cfe2) |
+| Deposit, customer 1003, 3 XLM | credited by `to_muxed_id` | [`cb0eded0…4d79`](https://stellar.expert/explorer/testnet/tx/cb0eded0930662d6ec26168ab4e571885bf2e88406762f150cc938f190dd4d79) |
 | Withdrawal, Ed25519 only, 2 XLM | refused, `Error(Auth, InvalidAction)` | simulation |
-| Withdrawal, both keys, 2 XLM to the treasury | released | [`7feac8e7…2eea`](https://stellar.expert/explorer/testnet/tx/7feac8e7da69dea50313f23d7cfbb7f7a398273a2cdde0a7edaab1f8e7322eea) |
+| Withdrawal, both keys, 2 XLM to the treasury | released | [`83087db1…9eb7`](https://stellar.expert/explorer/testnet/tx/83087db1f7b7429e8bfbec95e16ecc584c08d20c20870efd636dc6f9c3bd9eb7) |
 | Both keys, unapproved destination | refused, `DestinationNotAllowed` | simulation |
 | Both keys, 4 XLM (over the 5 XLM daily limit) | refused, `OverDailyLimit` | simulation |
-| Allow a new destination | pending 24 h | [`909ac718…64d6`](https://stellar.expert/explorer/testnet/tx/909ac7186e9fbaa2c1a6aff5556fb37b50f3814e2cda28572b7e7c922f5b64d6) |
+| Allow a new destination | pending 24 h | [`64a82bbe…e762`](https://stellar.expert/explorer/testnet/tx/64a82bbeda35265455b3b40cca8715ac8f9641fe9002782fb7085dfebb14e762) |
 | Both keys, to that pending destination | refused, `DestinationNotAllowed` | simulation |
-| Guardian vetoes it | removed | [`a6665cc4…2ece`](https://stellar.expert/explorer/testnet/tx/a6665cc4330035bbad5b0da377206c14eb732dcc3bb6079a4b8b95abd6e22ece) |
-| Guardian freezes the vault | frozen | [`e1aff43a…23fe`](https://stellar.expert/explorer/testnet/tx/e1aff43abe28e6c113d43cf4314c748e172463855136cf74619e6a049cf723fe) |
+| Guardian vetoes it | removed | [`6e9013be…3505`](https://stellar.expert/explorer/testnet/tx/6e9013be596fbe1a597e64dcda24ace96a9079c892cf19ef880859d6e5983505) |
+| Guardian freezes the vault | frozen | [`ce756eee…0b63`](https://stellar.expert/explorer/testnet/tx/ce756eeeaf031bcf0e776e1f82f4178111acae37b97043ca766ec10313960b63) |
 | Both keys, vault frozen | refused, `Frozen` | simulation |
-| Both keys unfreeze it | open | [`e5eb8e27…c7b8`](https://stellar.expert/explorer/testnet/tx/e5eb8e27a7fa92d49f9bb6e13317482a410ff0fa2bac8414816e80a268e0c7b8) |
-| Recovery address proposes new keys | pending 24 h | [`61b7704f…9d5d`](https://stellar.expert/explorer/testnet/tx/61b7704f0cdbe1e351480fa53d30fe6e7be1bf8716d8bae735a2897282779d5d) |
+| Recovery address proposes new keys | pending 24 h | [`d97be585…611d`](https://stellar.expert/explorer/testnet/tx/d97be58565715ba4522769c8f725c77684a45530cb84f17247d1b0c2e17e611d) |
 | Install them before the delay | refused, `RecoveryNotReady` | simulation |
-| Both keys cancel the recovery | cancelled | [`15220fa0…c702`](https://stellar.expert/explorer/testnet/tx/15220fa030d8bcef9eae80cb45d14ab9306a2cb3fbc573281ffb80aefbfec702) |
+| Both keys cancel the recovery while frozen | refused, `Frozen` | simulation |
+| Both keys unfreeze while the recovery waits | refused, `RecoveryPending` | simulation |
+| Guardian vetoes the recovery | cancelled | [`e127c749…4620`](https://stellar.expert/explorer/testnet/tx/e127c749d538c03a9707d0ba4b10ae7473796bf2e4c2b00dee94685cadb74620) |
+| Both keys ask to unfreeze | open 24 h later | [`a1028669…5af4`](https://stellar.expert/explorer/testnet/tx/a1028669e9b6d348779f525d12c9cb16769203b64666b2066ac1972a47de5af4) |
 
-After the run, 1 XLM more went to the treasury with the split-signing CLI below ([`8df9ac79…dced5`](https://stellar.expert/explorer/testnet/tx/8df9ac79e20d91edca75a710c6146bb1c8f207891896f62fa9f62f3b6dddced5)); a 3 XLM request the same day was refused with `OverDailyLimit`.
+On the previous testnet vault ([`CAINXI2O…2QQ7`](https://stellar.expert/explorer/testnet/contract/CAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2QQ7)), 1 XLM went to the treasury with the split-signing CLI below ([`8df9ac79…dced5`](https://stellar.expert/explorer/testnet/tx/8df9ac79e20d91edca75a710c6146bb1c8f207891896f62fa9f62f3b6dddced5)); a 3 XLM request the same day was refused with `OverDailyLimit`.
 
 Cost of the second key: the signed withdrawal is 4,688 bytes (the ML-DSA-65 signature alone is 3,309) and uses about 4.8M CPU instructions, well inside one Soroban transaction.
 
 ## Mainnet
 
-The same contract runs on Stellar mainnet with real XLM: vault [`CCB4KVYO…TKTN`](https://stellar.expert/explorer/public/contract/CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN), recorded in [`evidence/mainnet.json`](evidence/mainnet.json) by `npm run mainnet` (`sdk/scripts/mainnet.ts`). Amounts are small and the treasury is the fee payer's own account. Each refusal is set up so the token transfer itself would succeed, so only the policy says no.
+The first version of the contract runs on Stellar mainnet with real XLM. It predates the delayed unfreeze and the freeze locks above (there, both keys can still unfreeze, rotate and cancel a recovery at once); redeploying costs another WASM upload. Vault [`CCB4KVYO…TKTN`](https://stellar.expert/explorer/public/contract/CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN), recorded in [`evidence/mainnet.json`](evidence/mainnet.json) by `npm run mainnet` (`sdk/scripts/mainnet.ts`). Amounts are small and the treasury is the fee payer's own account. Each refusal is set up so the token transfer itself would succeed, so only the policy says no.
 
 | What | Result | Transaction |
 |---|---|---|
@@ -137,9 +140,11 @@ npm run cli -- address <vault> 1003
 |---|---|---|
 | Destinations allowlist | both keys | adding waits 24 h; removing is immediate |
 | Daily limit per asset (UTC day) | both keys | raising waits 24 h; lowering is immediate |
-| Freeze | guardian freezes, both keys unfreeze | immediate |
-| Veto a pending destination or raise | guardian | immediate |
-| New keys | recovery address proposes, anyone installs after the delay, both keys cancel | 24 h |
+| Freeze | guardian | immediate; a new freeze also cancels a waiting unfreeze |
+| Unfreeze | both keys; refused while a recovery waits | 24 h |
+| Veto a pending destination, raise or recovery | guardian | immediate |
+| New keys by rotation | both keys; refused while frozen | immediate |
+| New keys by recovery | recovery address proposes, anyone installs after the delay; both keys cancel unless frozen | 24 h |
 
 The delay, guardian and recovery address are set at deploy. Everything a withdrawal is checked against lives in contract storage, so the site's policy panel reads it with one `getLedgerEntries` call.
 
@@ -148,8 +153,8 @@ The delay, guardian and recovery address are set at deploy. Everything a withdra
 ```ts
 import { Vault, hybridSigner, tally } from "countersign-sdk";
 
-const vault = Vault.connect({ contractId: "CAINXI2O…2QQ7" }); // testnet by default
-vault.depositAddress(1003n);                                  // "WAINXI2O…PANK"
+const vault = Vault.connect({ contractId: "CCKZB2HG…P63K" }); // testnet by default
+vault.depositAddress(1003n);                                  // "WCKZB2HG…PFPI"
 
 const result = await vault.withdraw({
   to: "G…",
@@ -162,14 +167,14 @@ const result = await vault.withdraw({
 const balances = tally(await vault.movements());
 ```
 
-Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, `allow`, `disallow`, `freeze`, `veto`, `unfreeze`, `startRecovery`, `finishRecovery`, `cancelRecovery`, `rotate`, and reads for each part of the policy. Refusals carry the vault's error name, decoded from the simulation's diagnostic events.
+Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, `allow`, `disallow`, `freeze`, `veto`, `unfreeze`, `unfreezeAt`, `startRecovery`, `finishRecovery`, `cancelRecovery`, `rotate`, and reads for each part of the policy. Refusals carry the vault's error name, decoded from the simulation's diagnostic events.
 
 ## Repository
 
 | Path | What |
 |---|---|
-| [`contracts/vault`](contracts/vault/src/lib.rs) | The Soroban vault: hybrid `__check_auth` with the policy, guardian, timelocked recovery. 16 KB of WASM. |
-| [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 25 tests: signatures (either key alone, foreign keys, wrong payload), destinations, daily limit per asset and its reset, delays, freeze, veto, recovery and its cancellation, rotation, muxed deposits. |
+| [`contracts/vault`](contracts/vault/src/lib.rs) | The Soroban vault: hybrid `__check_auth` with the policy, guardian, timelocked recovery. 17 KB of WASM. |
+| [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 30 tests: signatures (either key alone, foreign keys, wrong payload), destinations, someone else's funds, daily limit per asset, across transfers and its reset, delays, freeze and the delayed unfreeze, veto, recovery and its cancellation, stolen keys against a freeze, rotation, muxed deposits. |
 | [`sdk/`](sdk/src) | `countersign-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, balances per customer. |
 | [`sdk/test`](sdk/test) | SDK tests, including a prepared withdrawal changed in transit (destination, amount, expiry, fee payer). |
 | [`sdk/scripts`](sdk/scripts) | `demo.ts` (the one-command testnet run), `verify.ts` (checks the evidence), `cli.ts` (the CLI), `fixtures.ts` (contract test vectors). |
@@ -182,7 +187,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 Requirements: Rust with the `wasm32v1-none` target, the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30+, Node 22.18+.
 
 ```bash
-cargo test                        # 25 contract tests
+cargo test                        # 30 contract tests
 stellar contract build            # target/wasm32v1-none/release/countersign_vault.wasm
 
 cd sdk && npm install
@@ -193,7 +198,7 @@ npm run demo                      # fresh vault and full walkthrough on testnet
 cd ../web && npm install && npm run dev   # http://localhost:3000
 ```
 
-CI runs on every push: `cargo fmt --check`, `clippy -D warnings`, contract tests and WASM build; SDK typecheck, tests and `verify` against testnet; web lint, build and typecheck.
+CI runs on every push: `cargo fmt --check`, `clippy -D warnings`, contract tests on Linux and Windows and WASM build; SDK typecheck, tests and `verify` against testnet; web lint, build and typecheck.
 
 ## What is real and what is not
 

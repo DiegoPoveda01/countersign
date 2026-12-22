@@ -10,9 +10,9 @@ The funds the vault holds as a Soroban custom account. Customers' balances are a
 
 | Role | Can | Cannot |
 |---|---|---|
-| Ed25519 key + ML-DSA-65 key (both together) | withdraw by `transfer`, within the policy; change the policy; rotate keys; unfreeze; cancel a recovery | anything with one key alone |
-| Guardian | freeze; veto a pending destination or limit raise | move funds, unfreeze, change keys |
-| Recovery address | propose new keys, installed after `delay` | move funds; install keys before `delay` or after the current keys cancel |
+| Ed25519 key + ML-DSA-65 key (both together) | withdraw by `transfer` of the vault's own funds, within the policy; change the policy; rotate keys and cancel a recovery while not frozen; ask to unfreeze, which applies after `delay` | anything with one key alone; rotate, cancel a recovery or unfreeze at once while frozen |
+| Guardian | freeze (which also cancels a waiting unfreeze); veto a pending destination, limit raise or recovery | move funds, unfreeze, change keys |
+| Recovery address | propose new keys, installed after `delay` | move funds; install keys before `delay`, or after the current keys or the guardian cancel |
 | Fee payer | pay the transaction fee | move funds or change anything |
 
 `delay`, the guardian and the recovery address are fixed at deploy. The contract has no upgrade function, so no one can replace its code.
@@ -26,16 +26,21 @@ The funds the vault holds as a Soroban custom account. Customers' balances are a
 | Both keys | send funds to their own address | refused, `DestinationNotAllowed`. Adding a destination waits `delay` (24 h on the deployed vaults); the guardian can veto it in that time | `check_destination`, `allow`, `veto` |
 | Both keys | drain the allowed destinations quickly | at most the daily limit per asset per UTC day; raising the limit waits `delay` and can be vetoed | `spend`, `set_limit` |
 | Both keys | sign an `approve`, `burn` or any call other than `transfer` | refused, `NotPermitted` | `__check_auth` |
+| A contract that asks for the vault's authorization | move someone else's funds in the vault's name | refused, `NotPermitted`: `from` must be the vault | test `transfer_of_someone_elses_funds_is_refused` |
+| Both keys | split a withdrawal into several transfers in one authorization | they add up against the same daily limit | test `transfers_in_one_authorization_share_the_daily_limit` |
+| Both keys, after the guardian freezes | unfreeze, rotate the keys, or cancel the recovery that would replace them | rotate and cancel are refused, `Frozen`; unfreezing is refused while a recovery waits, `RecoveryPending`, and otherwise applies after `delay`, which a new freeze cancels. The recovery address installs new keys after `delay` | test `stolen_keys_cannot_outrun_a_freeze_and_a_recovery` |
 | Both keys | move an asset with no limit set | refused, `OverDailyLimit` (an asset's limit starts at 0) | test `asset_without_a_limit_cannot_leave` |
 | A signed withdrawal, intercepted | change the destination, amount or expiry | the signatures no longer verify; the SDK also refuses before sending | Soroban auth payload, `sdk/test/tamper.test.ts` |
 | A signed withdrawal, intercepted | replay it | refused by the Soroban auth nonce and the signature's expiration ledger | protocol |
-| The guardian's key | steal funds | cannot; can only freeze, which both keys undo | `freeze`, `unfreeze` |
-| The recovery address's key | take over the vault | proposes new keys; they install after `delay` unless the current keys cancel. Someone must watch for the `recovery` event | `start_recovery`, `cancel_recovery` |
+| The guardian's key | steal funds | cannot; can freeze, which both keys undo after `delay`, and veto changes and recoveries | `freeze`, `unfreeze`, `veto` |
+| The recovery address's key | take over the vault | proposes new keys; they install after `delay` unless the current keys (when not frozen) or the guardian cancel. Someone must watch for the `recovery` event | `start_recovery`, `cancel_recovery`, test `guardian_vetoes_a_recovery` |
 | The fee payer's key | anything | nothing; it only pays the fee | protocol |
 
 ## Not covered
 
-- **Both keys stolen by someone watching the vault.** They can withdraw up to the daily limit to destinations already on the list, unfreeze after the guardian freezes, rotate the keys and cancel a recovery. The list is meant to hold only the custodian's own accounts (treasury, cold storage, exchange accounts), so this moves funds between them rather than to the thief, but the custodian loses control of the vault. Keep the keys on separate machines and people; the CLI's split signing is built for that.
+- **Both keys stolen, before anyone notices.** Until the guardian freezes, the thief can withdraw up to the daily limit to destinations already on the list, and can rotate the keys. The list is meant to hold only the custodian's own accounts (treasury, cold storage, exchange accounts), so this moves funds between them rather than to the thief. After a freeze the recovery address takes the vault back. Keep the keys on separate machines and people; the CLI's split signing is built for that.
+- **Guardian and recovery address both compromised.** Together they can install new keys without the current ones. Keep them with different parties.
+- **The mainnet vault** runs the first version of the contract, before the freeze locks: there, both keys can still unfreeze, rotate and cancel a recovery at once.
 - **The allowed destinations themselves.** If an allowed account is compromised, funds sent there within the limit are lost. The policy limits where and how fast funds go; it does not secure what is on the other side.
 - **Midnight boundary.** The limit is per UTC day, so up to twice the limit can leave across midnight.
 - **Key storage.** The SDK and CLI write keys as JSON files. A production custodian would keep them in HSMs or separate signing services; neither is part of this project.
