@@ -19,7 +19,7 @@ export function SandboxLauncher() {
       onClick={() => setOpen(true)}
       className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-medium text-ink"
     >
-      Open the sandbox
+      Make a vault and rob it
     </button>
   );
 }
