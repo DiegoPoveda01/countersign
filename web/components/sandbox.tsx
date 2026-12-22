@@ -113,7 +113,7 @@ export default function Sandbox() {
             wasmHash: fromHex(WASM_HASH),
             signers: pub,
             guardian: payer.publicKey(),
-            recovery: payer.publicKey(),
+            recovery: Keypair.random().publicKey(), // no step here uses it
             delay: 86_400,
             limits: { [Vault.connect({ contractId: "" }).nativeAsset]: 100n * XLM },
             allowed: [treasury],

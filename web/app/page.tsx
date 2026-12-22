@@ -161,7 +161,7 @@ export default function Home() {
                   <span className="rounded-md border border-[#5A2422] px-2 py-0.5 text-red">ed25519 only: rejected</span>
                   <span className="rounded-md border border-[#1F3A2C] px-2 py-0.5 text-green">both keys: released</span>
                 </div>
-                <span className="text-faint">4,688 B</span>
+                <span className="text-faint">4,692 B</span>
               </div>
             </div>
             <Replay />
@@ -186,7 +186,8 @@ export default function Home() {
                   </li>
                   <li>
                     <span className="text-text">A guardian can stop, never spend.</span> It freezes the vault and vetoes
-                    pending changes during those 24 hours. Unfreezing waits 24 hours too.
+                    pending changes during those 24 hours. Unfreezing waits 24 hours too. It needs both kinds of signature,
+                    like the vault.
                   </li>
                   <li>
                     <span className="text-text">Lost keys are recoverable.</span> A recovery address proposes new keys;

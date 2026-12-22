@@ -44,14 +44,18 @@ export const ACTIONS = [
   { what: "Recovery address proposes new keys", result: "pending 24 h", tone: "accent", hash: action("start recovery (pending 24 h)") },
   { what: "Guardian vetoes the recovery", result: "cancelled", tone: "accent", hash: action("guardian vetoes the recovery") },
   { what: "Both keys ask to unfreeze", result: "open after 24 h", tone: "green", hash: action("unfreeze (pending 24 h)") },
+  { what: "Keys and recovery address replace the guardian", result: "replaced", tone: "accent", hash: action("replace the guardian") },
 ] as const;
 
-// Refused in simulation, so nothing reached the ledger. Names are the vault's errors.
+// Refused in simulation, so nothing reached the ledger. Names are the vault's errors;
+// InvalidAction is the network's, for a signature that does not verify.
 export const REFUSALS = [
   { what: "Both keys, unapproved destination", amount: "1.0000000", error: "DestinationNotAllowed" },
+  { what: "Both keys, another customer's id at the treasury", amount: "1.0000000", error: "DestinationNotAllowed" },
   { what: "Both keys, over the daily limit", amount: "4.0000000", error: "OverDailyLimit" },
   { what: "Both keys, destination still pending", amount: "1.0000000", error: "DestinationNotAllowed" },
   { what: "Both keys, vault frozen", amount: "1.0000000", error: "Frozen" },
+  { what: "Recovery address with Ed25519 alone", amount: "", error: "InvalidAction" },
   { what: "Install recovered keys before the delay", amount: "", error: "RecoveryNotReady" },
   { what: "Both keys cancel the recovery while frozen", amount: "", error: "Frozen" },
   { what: "Both keys unfreeze while a recovery waits", amount: "", error: "RecoveryPending" },
@@ -61,7 +65,7 @@ export const SIZES = [
   { label: "Ed25519 signature", bytes: 64 },
   { label: "ML‑DSA‑65 public key", bytes: 1952 },
   { label: "ML‑DSA‑65 signature", bytes: 3309 },
-  { label: "Signed transaction", bytes: 4688 },
+  { label: "Signed transaction", bytes: 4692 },
 ];
 
 // First ledger of the run above; the live panel reads events from here on.
