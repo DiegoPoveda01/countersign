@@ -395,7 +395,7 @@ function StepText({ step }: { step: number }) {
         aria-hidden={step !== 0}
       >
         <h1 className="text-[clamp(38px,min(5.6vw,8.6svh),76px)] leading-[0.98] font-semibold tracking-[-0.045em]">
-          <span className="block">Steal both keys.</span> You still can’t rob it.
+          <span className="block">Steal both keys.</span> You still <br className="hidden lg:block" />can’t rob it.
         </h1>
         <p className="mt-6 max-w-[540px] text-[17px] leading-relaxed text-muted lg:text-[19px]">
           Quantum‑safe custody on Stellar. Every withdrawal needs an Ed25519 and an ML‑DSA‑65 signature. Even with both, coins
