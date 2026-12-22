@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DEPOSITS, HYBRID_WITHDRAWAL, NATIVE_SAC, RPC_URL, START_LEDGER, VAULT_ID, short, txUrl } from "@/lib/evidence";
+import { DEPOSITS, HYBRID_WITHDRAWAL, NATIVE_SAC, RPC_URL, START_LEDGER, VAULT_ID, VAULT_TOPIC, short, txUrl } from "@/lib/evidence";
 import { MAX_CUSTOMER_ID, depositAddress } from "@/lib/strkey";
 
 // Per-customer balances rebuilt in the browser from the native asset
@@ -16,7 +16,6 @@ type JsonVal = { i128?: string; u64?: string; address?: string; symbol?: string;
 type RpcEvent = { id: string; ledger: number; txHash: string; topicJson: JsonVal[]; valueJson: JsonVal };
 type RpcPage = { events: RpcEvent[]; cursor: string; latestLedger: number };
 
-const VAULT_TOPIC = "AAAAEgAAAAEGY8rnqzr/NEV6q2lqg1HmbYtDpbVrt0DgOjZolj+jeQ=="; // ScVal of VAULT_ID
 const FILTERS = [
   { type: "contract", contractIds: [NATIVE_SAC], topics: [["*", "*", VAULT_TOPIC, "**"], ["*", VAULT_TOPIC, "*", "**"]] },
 ];

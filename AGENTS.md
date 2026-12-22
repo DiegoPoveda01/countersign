@@ -7,7 +7,7 @@ How to build, test and run Countersign. For people and coding agents alike.
 - `contracts/vault/` – Soroban contract (Rust, soroban-sdk 30). `src/lib.rs` is the vault, `src/test.rs` its tests.
 - `sdk/` – TypeScript client (`src/`) and scripts (`scripts/`). Node 22.18+ runs the `.ts` files directly, with no build step.
 - `web/` – Next.js 16 site. Reads testnet in the browser; there is no backend.
-- `evidence/testnet.json` – written by `npm run demo`, read by `npm run verify` and copied by hand into `web/lib/evidence.ts`.
+- `evidence/testnet.json` – written by `npm run demo`, read by `npm run verify` and imported by the site (`web/lib/evidence.ts`).
 
 ## Commands
 
@@ -33,5 +33,5 @@ None are needed for the demo or verify. The CLI's `submit` reads the fee payer's
 
 - The demo is testnet only and creates its own throwaway accounts with friendbot. `npm run mainnet` spends real XLM: never run it without the owner's go-ahead.
 - `.keys/` holds the demo's testnet secrets and the mainnet vault, guardian and recovery keys. It is git-ignored: never commit it or print its contents.
-- After a new `npm run demo`, update `web/lib/evidence.ts` (vault id, hashes, `START_LEDGER` = `deployLedger`, `STATE_KEYS` = `web.stateKeys`) and `VAULT_TOPIC` in `web/components/live-ledger.tsx` (= `web.vaultTopic`) from the new evidence, then `README.md`.
+- After a new `npm run demo`, run `node sdk/scripts/sync-readme.ts` before committing: it moves the ids and hashes in `README.md` to the new run. The site reads the evidence file itself.
 - Contract errors are listed in `VaultError` (`lib.rs`) and mirrored in `VAULT_ERRORS` (`sdk/src/vault.ts`). Keep the two in step.

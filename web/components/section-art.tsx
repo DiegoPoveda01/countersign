@@ -2,6 +2,7 @@
 
 import { animate, motion, useInView, useScroll, useTransform } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { DEPOSITS, HYBRID_WITHDRAWAL, VAULT_ID, short } from "@/lib/evidence";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const ACCENT = "#4D8EFF";
@@ -18,7 +19,9 @@ function useSeen<T extends Element>() {
 
 /* ---------- How it works: one small machine per step ---------- */
 
-const MUXED = "WADG…MMQG"; // real deposit address of customer 1003, evidence/testnet.json
+const tiny = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
+const VAULT = tiny(VAULT_ID);
+const MUXED = tiny(DEPOSITS[2].address); // customer 1003
 
 /** Step 1: the customer id slides into the vault address and a new address prints out. */
 export function AddressArt() {
@@ -26,7 +29,7 @@ export function AddressArt() {
   return (
     <svg ref={ref} viewBox="0 0 260 120" className="h-auto w-full" aria-hidden="true">
       <rect x="8" y="22" width="112" height="34" rx="6" fill="none" stroke={STEEL} />
-      <text x="20" y="44" fill="#c6cad3" fontSize="12" fontFamily="var(--font-geist-mono)">CADG…TNX2</text>
+      <text x="20" y="44" fill="#c6cad3" fontSize="12" fontFamily="var(--font-geist-mono)">{VAULT}</text>
       <motion.g
         initial={{ x: 0, opacity: 0 }}
         animate={on ? { x: [0, 0, 92], opacity: [0, 1, 1] } : {}}
@@ -253,7 +256,7 @@ const REPLAY: Line[] = [
   { t: "  rejected      Error(Auth, InvalidAction), nothing moved", c: "text-red" },
   { t: "withdraw 2 XLM, signed with ed25519 + ml-dsa-65", c: "text-soft" },
   { t: "  __check_auth  ed25519 ok, ml_dsa_65 ok (3,309 B)", c: "text-faint" },
-  { t: "  released      2 XLM, tx 7feac8e7…2eea", c: "text-green" },
+  { t: `  released      2 XLM, tx ${short(HYBRID_WITHDRAWAL.hash)}`, c: "text-green" },
 ];
 
 export function Replay() {
@@ -270,7 +273,7 @@ export function Replay() {
         <span className="text-soft">testnet run, replayed</span>
         <span className="flex items-center gap-2 text-faint">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-          vault CADG…TNX2
+          vault {VAULT}
         </span>
       </div>
       <pre className="min-h-[188px] overflow-x-auto px-5 py-4 font-mono text-[12.5px] leading-[1.9]">

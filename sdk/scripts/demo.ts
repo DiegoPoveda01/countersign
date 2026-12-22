@@ -181,7 +181,7 @@ const evidence = {
   actions,
   refusals,
   balanceAfter: (await vault.balance()).toString(),
-  // Copied into web/lib/evidence.ts: what the site needs to read this vault live.
+  // Imported by web/lib/evidence.ts: what the site needs to read this vault live.
   web: {
     vaultTopic: new Address(vault.contractId).toScVal().toXDR("base64"),
     stateKeys: {
