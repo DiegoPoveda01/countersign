@@ -191,11 +191,14 @@ for (const a of evidence.actions as { name: string; hash: string }[]) {
   await check(`${a.name}: tx ${a.hash.slice(0, 8)} did that`, async () => EXPECTED[a.name]?.(await decodeTx(a.hash)) ?? false);
 }
 
-if (v1) {
+if (mainnet) {
   const { asset, dailyLimit, setLimit, deposit, withdrawal: out } = evidence.usdc;
-  await check(`USDC limit of ${Number(dailyLimit) / 1e7} a day: tx ${setLimit.slice(0, 8)} set it`, async () =>
-    onVault("set_limit", [asset, BigInt(dailyLimit)])(await decodeTx(setLimit)),
-  );
+  if (v1)
+    await check(`USDC limit of ${Number(dailyLimit) / 1e7} a day: tx ${setLimit.slice(0, 8)} set it`, async () =>
+      onVault("set_limit", [asset, BigInt(dailyLimit)])(await decodeTx(setLimit)),
+    );
+  else
+    await check(`USDC limit of ${Number(dailyLimit) / 1e7} a day`, async () => (await vault.policy(asset)).limit === BigInt(dailyLimit));
   await check(`USDC deposit ${deposit.customerId}: tx ${deposit.hash.slice(0, 8)} paid ${Number(deposit.amount) / 1e7} USDC to it`, async () =>
     isCall(await decodeTx(deposit.hash), asset, "transfer", [ANY, deposit.address, BigInt(deposit.amount)]),
   );
