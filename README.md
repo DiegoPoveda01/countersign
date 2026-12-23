@@ -164,6 +164,9 @@ npm run cli -- submit .keys/req.json --payer-key .keys/payer.json
 npm run cli -- veto <vault> <address> --ed .keys/g-ed.json --pq .keys/g-pq.json --payer-key .keys/payer.json
 npm run cli -- freeze <vault> --ed .keys/g-ed.json --pq .keys/g-pq.json --payer-key .keys/payer.json
 
+# opening it again: both keys sign, one at a time, then the delay runs
+npm run cli -- prepare-unfreeze <vault> --payer G… --out .keys/open.json   # then sign and submit as above
+
 npm run cli -- policy <vault>      # limit, today's spending, frozen, guardian, recovery
 npm run cli -- balances <vault>    # per-customer balances from chain events
 npm run cli -- address <vault> 1003

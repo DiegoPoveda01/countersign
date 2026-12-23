@@ -48,6 +48,7 @@ const USAGE = `usage:
                        --allow G... --limit N [--asset C...] [--delay-hours 24]
   countersign deposit  <vault> <customer-id> --amount N [--asset C...]
   countersign prepare  <vault> --to G... --amount N --payer G... [--asset C...] [--out req.json]
+  countersign prepare-unfreeze <vault> --payer G... [--out req.json]
   countersign sign     <req.json> --ed <key.json> | --pq <key.json> [--yes]
   countersign submit   <req.json>
   countersign freeze   <vault> --ed <key.json> --pq <key.json>             (the guardian's keys)
@@ -121,6 +122,14 @@ const readPublic = (file: string) => {
   return { ed: fromHex(need(j.ed, `ed in ${file}`)), pq: fromHex(need(j.pq, `pq in ${file}`)) };
 };
 const readJSON = <T>(file: string | URL): T => JSON.parse(readFileSync(file, "utf8")) as T;
+
+function writeRequest(req: Awaited<ReturnType<Vault["prepare"]>>) {
+  if ("ok" in req) fail(`refused before signing: ${req.error ?? req.reason}`);
+  const json = JSON.stringify(req, null, 2) + "\n";
+  if (values.out) writeFileSync(values.out, json);
+  else process.stdout.write(json);
+  console.error(`${req.payloads.length} payload(s) to sign with both keys, valid until ledger ${req.validUntil}`);
+}
 
 switch (command) {
   case "address": {
@@ -249,11 +258,15 @@ switch (command) {
       feePayer: need(values.payer, "--payer"),
       asset: values.asset,
     });
-    if ("ok" in req) fail(`refused before signing: ${req.error ?? req.reason}`);
-    const json = JSON.stringify(req, null, 2) + "\n";
-    if (values.out) writeFileSync(values.out, json);
-    else process.stdout.write(json);
-    console.error(`${req.payloads.length} payload(s) to sign with both keys, valid until ledger ${req.validUntil}`);
+    writeRequest(req);
+    break;
+  }
+
+  // Opening a frozen vault is signed like a withdrawal, one key at a time.
+  case "prepare-unfreeze": {
+    const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    if (!(await vault.frozen())) fail("the vault is not frozen");
+    writeRequest(await vault.prepareUnfreeze(need(values.payer, "--payer")));
     break;
   }
 
@@ -309,7 +322,8 @@ switch (command) {
     const sigs = req.payloads.map((_, i) => ({ ed: fromHex(req.ed![i]), pq: fromHex(req.pq![i]) }));
     const r = await vault.submitPrepared(req, sigs, payer);
     if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
-    console.log(`released  ${r.hash}`);
+    if (req.method === "unfreeze") console.log("asked to unfreeze: the vault opens after its delay, unless the guardian freezes it again");
+    else console.log(`released  ${r.hash}`);
     console.log(`https://stellar.expert/explorer/testnet/tx/${r.hash}`);
     break;
   }

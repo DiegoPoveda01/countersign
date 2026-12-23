@@ -280,6 +280,11 @@ export class Vault {
     return this.invoke({ contract: p.asset ?? this.nativeAsset, method: "transfer", args, signer: p.signer, feePayer: p.feePayer });
   }
 
+  /** `prepare` for a request to unfreeze the vault. */
+  prepareUnfreeze(feePayer: string) {
+    return this.prepare({ contract: this.contractId, method: "unfreeze", args: [], feePayer });
+  }
+
   /** `prepare` for a withdrawal: the Ed25519 and ML-DSA-65 halves can then be signed apart. */
   prepareWithdrawal(p: { to: string; amount: bigint; feePayer: string; asset?: string; validFor?: number }) {
     const args = [
