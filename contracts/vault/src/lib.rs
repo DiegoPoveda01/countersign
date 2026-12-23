@@ -320,12 +320,16 @@ impl Vault {
 
     // ---- Policy: the vault authorizes these itself, so both keys sign ------
 
-    /// Lowering a limit applies now; raising it applies after `delay` and is
-    /// refused while frozen, so stolen keys cannot queue one behind a recovery.
+    /// Lowering a limit applies now; raising it applies after `delay`. Refused
+    /// while frozen: stolen keys must not queue a raise behind a recovery, nor
+    /// zero the limits to keep the vault shut long after it.
     pub fn set_limit(env: Env, asset: Address, amount: i128) -> Result<(), VaultError> {
         env.current_contract_address().require_auth();
         if amount < 0 {
             return Err(VaultError::InvalidAmount);
+        }
+        if Self::frozen(env.clone()) {
+            return Err(VaultError::Frozen);
         }
         let now = env.ledger().timestamp();
         let current = current_limit(&env, &asset).map_or(0, |l| l.amount);
@@ -339,9 +343,6 @@ impl Vault {
                 now,
             )
         } else {
-            if Self::frozen(env.clone()) {
-                return Err(VaultError::Frozen);
-            }
             let eta = now + config(&env).delay;
             (
                 Limit {
@@ -381,9 +382,13 @@ impl Vault {
         Ok(())
     }
 
-    /// Removing a destination applies now.
-    pub fn disallow(env: Env, destination: MuxedAddress) {
+    /// Removing a destination applies now. Refused while frozen, when nothing
+    /// can leave anyway, so stolen keys cannot empty the list.
+    pub fn disallow(env: Env, destination: MuxedAddress) -> Result<(), VaultError> {
         env.current_contract_address().require_auth();
+        if Self::frozen(env.clone()) {
+            return Err(VaultError::Frozen);
+        }
         env.storage()
             .persistent()
             .remove(&allowed_key(&destination));
@@ -392,6 +397,7 @@ impl Vault {
             id: destination.id(),
         }
         .publish(&env);
+        Ok(())
     }
 
     /// The vault unfreezes after `delay`, unless the guardian freezes it
@@ -412,11 +418,17 @@ impl Vault {
     }
 
     /// Replace both keys at once, signed by the current pair. Refused while
-    /// frozen, so stolen keys cannot lock the owners out.
+    /// frozen, so stolen keys cannot lock the owners out. Drops a recovery that
+    /// is still waiting, or anyone could later install it over the new keys.
     pub fn rotate(env: Env, ed: BytesN<32>, pq: BytesN<1952>) -> Result<(), VaultError> {
         env.current_contract_address().require_auth();
         if Self::frozen(env.clone()) {
             return Err(VaultError::Frozen);
+        }
+        let store = env.storage().instance();
+        if store.has(&DataKey::Recovery) {
+            store.remove(&DataKey::Recovery);
+            RecoveryCancelled {}.publish(&env);
         }
         let pq_hash = sha256(&env, &pq);
         set_signers(&env, &Signers { ed: ed.clone(), pq });

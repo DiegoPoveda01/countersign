@@ -558,7 +558,7 @@ fn keys_and_guardian_together_replace_a_hostile_recovery_address() {
 }
 
 #[test]
-fn a_frozen_vault_accepts_no_loosening() {
+fn a_frozen_vault_accepts_no_policy_change() {
     let f = setup();
     f.env.mock_all_auths();
     let c = client(&f);
@@ -569,9 +569,27 @@ fn a_frozen_vault_accepts_no_loosening() {
     assert_eq!(c.allowed_from(&thief), None);
     assert_eq!(c.policy(&f.asset).pending_limit, 0);
 
-    c.set_limit(&f.asset, &10);
-    c.disallow(&f.treasury);
-    assert_eq!(c.policy(&f.asset).limit, 10, "tightening still works");
+    // stolen keys cannot wipe the policy either, to keep the vault shut after a recovery
+    assert_eq!(c.try_set_limit(&f.asset, &0), Err(Ok(VaultError::Frozen)));
+    assert_eq!(c.try_disallow(&f.treasury), Err(Ok(VaultError::Frozen)));
+    assert_eq!(c.policy(&f.asset).limit, LIMIT);
+    assert_eq!(c.allowed_from(&f.treasury), Some(0));
+}
+
+#[test]
+fn rotate_drops_a_waiting_recovery() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let c = client(&f);
+    c.start_recovery(&Signers {
+        ed: BytesN::from_array(&f.env, &[7; 32]),
+        pq: pk(&f.env).pq,
+    });
+    let next = replacement(&f.env);
+    c.rotate(&next.ed, &next.pq);
+    f.env.ledger().set_timestamp(START + 2 * DELAY);
+    assert_eq!(c.try_finish_recovery(), Err(Ok(VaultError::NoRecovery)));
+    assert_eq!(c.signers(), next);
 }
 
 /// A vault in daily use must not lose its limit entry to state expiry.

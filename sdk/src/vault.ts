@@ -297,7 +297,7 @@ export class Vault {
 
   // ---- Policy changes: the vault authorizes these itself, so both keys sign.
 
-  /** Lowering applies now; raising applies after the vault's delay. */
+  /** Lowering applies now; raising applies after the vault's delay. Refused while frozen. */
   setLimit(asset: string, amount: bigint, signer: Signer, feePayer: Keypair) {
     return this.self("set_limit", [new Address(asset).toScVal(), nativeToScVal(amount, { type: "i128" })], signer, feePayer);
   }

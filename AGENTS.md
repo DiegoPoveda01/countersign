@@ -13,10 +13,10 @@ Needs Node 22.18+ and network access. No account, wallet, key, API token or envi
 git clone https://github.com/DiegoPoveda01/countersign && cd countersign/sdk
 npm install
 npm run verify     # about 10 s: re-reads the recorded run from testnet. Ends with "all checks passed"
-npm test           # a few seconds: 16 tests, 0 fail
+npm test           # a few seconds: 18 tests, 0 fail
 npm run verify -- mainnet   # about a minute: the same for the mainnet run. Read-only; it signs and sends nothing
 npm run demo       # about 100 s: deploys a new vault on testnet and walks through every rule
-cd .. && cargo test   # 44 tests (41 vault, 3 role); the first build compiles soroban-sdk and is slower
+cd .. && cargo test   # 45 tests (42 vault, 3 role); the first build compiles soroban-sdk and is slower
 ```
 
 Each command exits 0 on success and non-zero on failure. What each one needs, if your environment is restricted:
@@ -53,7 +53,7 @@ What `verify` proves: the vault on testnet runs the recorded code with the recor
 | Both signatures are verified on chain, not by the client | `ed25519_verify` and `ml_dsa_65_verify` in `__check_auth` | same as above |
 | Both keys stolen: still only approved destinations, within a daily limit per asset | `check_destination`, `spend` | `cargo test destination`; `cargo test limit`; demo, the steps that start "both keys, but" |
 | Loosening the policy waits; tightening is immediate | `set_limit`, `allow`, `disallow` | `cargo test raising_the_limit`; `cargo test waits` |
-| A freeze holds against both keys | `freeze`, `unfreeze`, `rotate`, `cancel_recovery`, `allow`, `set_limit` | `cargo test stolen_keys_cannot_outrun`; `cargo test frozen_vault`; demo, from "guardian freezes the vault" |
+| A freeze holds against both keys | `freeze`, `unfreeze`, `rotate`, `cancel_recovery`, `allow`, `disallow`, `set_limit` | `cargo test stolen_keys_cannot_outrun`; `cargo test frozen_vault`; demo, from "guardian freezes the vault" |
 | The guardian cannot move funds; a hostile guardian or recovery address can be replaced | `freeze`, `veto`, `replace_guardian`, `replace_recovery` | `cargo test guardian`; `cargo test hostile`; demo, the last two steps |
 | Guardian and recovery need both signatures too | `contracts/role/src/lib.rs` | `cargo test -p countersign-role`; `verify` checks the live contracts' code hash |
 | A deposit address per customer, with no account per customer | `sdk/src/muxed.ts`, `sdk/src/ledger.ts` | `verify` rebuilds the balances from chain events |

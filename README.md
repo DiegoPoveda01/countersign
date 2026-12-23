@@ -8,7 +8,7 @@ One Soroban vault holds every customer's funds:
 
 - **Deposits (CAP-84).** Each customer gets a muxed deposit address: the vault's contract id plus a 64-bit customer id (`W…`). The transfer event names the customer (`to_muxed_id`), so balances per customer come straight from chain events. No account per customer, no reserves.
 - **Withdrawals (CAP-87).** The vault is a custom account. Its `__check_auth` requires an Ed25519 signature **and** an ML-DSA-65 (FIPS 204) signature over the same payload, both verified on chain (`ed25519_verify`, `ml_dsa_65_verify`, Protocol 30).
-- **Policy, on chain.** Both signatures are not enough on their own. A withdrawal must also go to an approved destination, fit a daily limit and find the vault open. Loosening the policy waits 24 hours; a guardian can freeze the vault and veto changes but never move funds; a recovery address can install new keys after the delay. Guardian and recovery are accounts that need both signatures too, so breaking Ed25519 opens no side door. If both keys are stolen, the guardian's freeze holds: while frozen the keys cannot rotate, cancel a recovery, add a destination, raise a limit or unfreeze at once.
+- **Policy, on chain.** Both signatures are not enough on their own. A withdrawal must also go to an approved destination, fit a daily limit and find the vault open. Loosening the policy waits 24 hours; a guardian can freeze the vault and veto changes but never move funds; a recovery address can install new keys after the delay. Guardian and recovery are accounts that need both signatures too, so breaking Ed25519 opens no side door. If both keys are stolen, the guardian's freeze holds: while frozen the keys cannot rotate, cancel a recovery, change the policy or unfreeze at once.
 
 Built for Stellar Hacks: Full Orbit (2026). **Testnet and a small mainnet deployment; not audited.** Live site: https://countersign-vault.vercel.app
 
@@ -180,14 +180,14 @@ Amounts are XLM. `--asset C…` on `deploy`, `deposit`, `prepare`, `policy` and 
 
 | Rule | Who changes it | When the change applies |
 |---|---|---|
-| Destinations allowlist; a muxed `M…`/`W…` address is its own entry | both keys | adding waits 24 h and is refused while frozen; removing is immediate |
-| Daily limit per asset (UTC day) | both keys | raising waits 24 h and is refused while frozen; lowering is immediate |
+| Destinations allowlist; a muxed `M…`/`W…` address is its own entry | both keys | adding waits 24 h, removing is immediate; both refused while frozen |
+| Daily limit per asset (UTC day) | both keys | raising waits 24 h, lowering is immediate; both refused while frozen |
 | Freeze | guardian | immediate; a new freeze also cancels a waiting unfreeze |
 | Unfreeze | both keys; refused while a recovery waits | 24 h |
 | Veto a pending destination, raise or recovery | guardian | immediate |
 | Replace the guardian | both keys and the recovery address together | immediate |
 | Replace the recovery address | both keys and the guardian together | immediate; drops the recovery it had proposed |
-| New keys by rotation | both keys; refused while frozen | immediate |
+| New keys by rotation | both keys; refused while frozen | immediate; drops a recovery still waiting |
 | New keys by recovery | recovery address proposes, anyone installs after the delay; both keys cancel unless frozen | 24 h |
 
 The delay (at most 30 days) is set at deploy and cannot change. Everything a withdrawal is checked against lives in contract storage, so the site's policy panel reads it with one `getLedgerEntries` call.
@@ -219,7 +219,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 |---|---|
 | [`contracts/vault`](contracts/vault/src/lib.rs) | The Soroban vault: hybrid `__check_auth` with the policy, guardian, timelocked recovery. 20 KB of WASM. |
 | [`contracts/role`](contracts/role/src/lib.rs) | The guardian's and recovery address's account: every action needs its Ed25519 and ML-DSA-65 signatures. 4 KB of WASM, 3 tests. |
-| [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 41 tests: signatures (either key alone, foreign keys, wrong payload), destinations, someone else's funds, daily limit per asset, across transfers and its reset, delays, freeze and the delayed unfreeze, veto, recovery and its cancellation, stolen keys against a freeze, rotation, replacing a hostile guardian or recovery address, no loosening while frozen, storage lifetime, muxed deposits and destinations, constructor limits. |
+| [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 42 tests: signatures (either key alone, foreign keys, wrong payload), destinations, someone else's funds, daily limit per asset, across transfers and its reset, delays, freeze and the delayed unfreeze, veto, recovery and its cancellation, stolen keys against a freeze, rotation, replacing a hostile guardian or recovery address, no policy change while frozen, storage lifetime, muxed deposits and destinations, constructor limits. |
 | [`sdk/`](sdk/src) | `countersign-vault-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, balances per customer. |
 | [`sdk/test`](sdk/test) | SDK tests, including a prepared withdrawal changed in transit (destination, amount, expiry, fee payer) and the review shown before signing. |
 | [`sdk/scripts`](sdk/scripts) | `demo.ts` (the one-command testnet run), `verify.ts` (checks the evidence), `cli.ts` (the CLI), `fixtures.ts` (contract test vectors). |
@@ -232,7 +232,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 Requirements: Rust with the `wasm32v1-none` target, the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30+, Node 22.18+.
 
 ```bash
-cargo test                        # 44 contract tests
+cargo test                        # 45 contract tests
 stellar contract build            # target/wasm32v1-none/release/countersign_{vault,role}.wasm
 
 cd sdk && npm install
