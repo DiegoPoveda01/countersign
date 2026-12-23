@@ -67,6 +67,19 @@ function decodeContract(id: string): Uint8Array {
 export const MAX_CUSTOMER_ID = (1n << 64n) - 1n;
 
 /** The deposit address of one customer: the vault's contract id tagged with a 64-bit id. */
+/** Base64 XDR of the ledger key that holds a contract's balance in an asset contract. */
+export function balanceKey(asset: string, owner: string): string {
+  const address = (id: string) => [0, 0, 0, 1, ...decodeContract(id)]; // SC_ADDRESS_TYPE_CONTRACT
+  const key = [
+    ...[0, 0, 0, 6, ...address(asset)], // CONTRACT_DATA
+    ...[0, 0, 0, 16, 0, 0, 0, 1, 0, 0, 0, 2], // a vec of two
+    ...[0, 0, 0, 15, 0, 0, 0, 7, ...new TextEncoder().encode("Balance"), 0],
+    ...[0, 0, 0, 18, ...address(owner)],
+    ...[0, 0, 0, 1], // persistent
+  ];
+  return btoa(String.fromCharCode(...key));
+}
+
 export function depositAddress(vaultId: string, customerId: bigint): string {
   if (customerId < 0n || customerId > MAX_CUSTOMER_ID) throw new RangeError("customer id must fit in a u64");
   const payload = new Uint8Array(40);

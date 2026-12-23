@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DEPOSITS, HYBRID_WITHDRAWAL, NATIVE_SAC, RPC_URL, START_LEDGER, VAULT_ID, VAULT_TOPIC, short, txUrl } from "@/lib/evidence";
-import { MAX_CUSTOMER_ID, depositAddress } from "@/lib/strkey";
+import { MAX_CUSTOMER_ID, balanceKey, depositAddress } from "@/lib/strkey";
 
 // Per-customer balances rebuilt in the browser from the native asset
 // contract's transfer events: deposits carry `to_muxed_id` (CAP-84).
@@ -14,6 +14,7 @@ type Status = "loading" | "live" | "expired" | "busy" | "offline";
 
 type JsonVal = { i128?: string; u64?: string; address?: string; symbol?: string; map?: { key: JsonVal; val: JsonVal }[] };
 type RpcEvent = { id: string; ledger: number; txHash: string; topicJson: JsonVal[]; valueJson: JsonVal };
+type BalanceEntry = { latestLedger: number; entries?: { dataJson: { contract_data: { val: JsonVal } } }[] };
 type RpcPage = { events: RpcEvent[]; cursor: string; latestLedger: number };
 
 const FILTERS = [
@@ -31,9 +32,9 @@ async function rpcCall<T>(method: string, params?: object): Promise<T> {
   return body.result;
 }
 
-async function getEvents(startLedger: number, endLedger: number): Promise<RpcPage> {
-  const params = { startLedger, endLedger, filters: FILTERS, pagination: { limit: 200 }, xdrFormat: "json" };
-  return rpcCall<RpcPage>("getEvents", params);
+async function getEvents(range: { startLedger: number; endLedger: number } | { cursor: string }): Promise<RpcPage> {
+  const [ledgers, from] = "cursor" in range ? [{}, range] : [range, {}];
+  return rpcCall<RpcPage>("getEvents", { ...ledgers, filters: FILTERS, pagination: { limit: 200, ...from }, xdrFormat: "json" });
 }
 
 // Public RPC refuses one request over a long range of the busy native asset
@@ -41,13 +42,15 @@ async function getEvents(startLedger: number, endLedger: number): Promise<RpcPag
 const SPAN = 2_000;
 const PARALLEL = 6;
 
-async function eventsIn(from: number, to: number): Promise<RpcPage> {
+async function eventsIn(from: number, to: number): Promise<RpcEvent[]> {
   const all: RpcEvent[] = [];
-  for (let start = from; ; ) {
-    const page = await getEvents(start, to);
-    all.push(...page.events);
-    if (page.events.length < 200) return { ...page, events: all };
-    start = page.events[page.events.length - 1].ledger; // duplicates are skipped by id
+  let page = await getEvents({ startLedger: from, endLedger: to });
+  for (;;) {
+    // A cursor cannot be combined with an end ledger, so later pages may run past it.
+    const inRange = page.events.filter((e) => e.ledger < to);
+    all.push(...inRange);
+    if (page.events.length < 200 || inRange.length < page.events.length) return all;
+    page = await getEvents({ cursor: page.cursor });
   }
 }
 
@@ -87,6 +90,7 @@ export function LiveLedger() {
   const [book, setBook] = useState<Book>(recordedBook);
   const [status, setStatus] = useState<Status>("loading");
   const [ledger, setLedger] = useState<number | null>(null);
+  const [onChain, setOnChain] = useState<bigint | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const next = useRef(START_LEDGER); // first ledger not read yet
   const live = useRef<Book>({ customers: new Map(), untagged: 0n, withdrawn: 0n, seen: new Set() });
@@ -98,13 +102,16 @@ export function LiveLedger() {
       try {
         const before = new Set(live.current.customers.keys());
         const counts = new Map([...live.current.customers].map(([k, r]) => [k, r.credited]));
-        const latest = (await rpcCall<{ sequence: number }>("getLatestLedger")).sequence;
+        // The balance and the events are read up to the same ledger, so they must agree.
+        const held = await rpcCall<BalanceEntry>("getLedgerEntries", { keys: [balanceKey(NATIVE_SAC, VAULT_ID)], xdrFormat: "json" });
+        const latest = held.latestLedger;
+        const amount = held.entries?.[0]?.dataJson.contract_data.val.map?.find((m) => m.key.symbol === "amount")?.val.i128;
         while (next.current <= latest) {
           const starts: number[] = [];
           for (let i = 0; i < PARALLEL && next.current + i * SPAN <= latest; i++) starts.push(next.current + i * SPAN);
           const pages = await Promise.all(starts.map((from) => eventsIn(from, Math.min(from + SPAN, latest + 1))));
           if (stop) return;
-          pages.forEach((p) => p.events.forEach((e) => apply(live.current, e)));
+          pages.flat().forEach((e) => apply(live.current, e));
           next.current = Math.min(starts[starts.length - 1] + SPAN, latest + 1);
           setLedger(Math.min(next.current, latest));
         }
@@ -114,6 +121,7 @@ export function LiveLedger() {
           if (changed) setFresh(changed[0]);
         }
         setBook({ ...live.current, customers: new Map(live.current.customers) });
+        setOnChain(amount === undefined ? null : BigInt(amount));
         setStatus("live");
       } catch (e) {
         if (stop) return;
@@ -137,6 +145,8 @@ export function LiveLedger() {
   const deposited = rows.reduce((sum, [, r]) => sum + r.credited, book.untagged);
   const max = rows.reduce((m, [, r]) => (r.credited > m ? r.credited : m), 1n);
 
+  const matches = onChain === deposited - book.withdrawn;
+  const verdict = matches ? { text: "matches", color: "text-green" } : { text: "does not match", color: "text-red" };
   return (
     <div className="overflow-hidden rounded-xl border border-line-2 bg-panel font-mono text-[13px]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-2 px-5 py-3.5">
@@ -144,11 +154,11 @@ export function LiveLedger() {
         <StatusChip status={status} ledger={ledger} />
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[620px] border-collapse">
+        <table className="w-full sm:min-w-[620px] border-collapse">
           <thead>
             <tr className="text-left text-xs text-faint">
               {["Customer", "Deposit address", "Credited (XLM)", "Last deposit"].map((h, i) => (
-                <th key={h} className={`border-b border-line px-5 py-2.5 font-medium ${i === 2 ? "text-right" : ""}`}>
+                <th key={h} className={`border-b border-line px-3 sm:px-5 py-2.5 font-medium ${i === 2 ? "text-right" : i === 3 ? "max-sm:hidden" : ""}`}>
                   {h}
                 </th>
               ))}
@@ -157,15 +167,15 @@ export function LiveLedger() {
           <tbody className="text-soft">
             {rows.map(([id, r]) => (
               <tr key={id} className={`transition-colors duration-1000 ${fresh === id ? "bg-accent/10" : ""}`}>
-                <td className="border-b border-line px-5 py-3 text-text">{id}</td>
-                <td className="border-b border-line px-5 py-3 text-faint">{shortAddr(depositAddress(VAULT_ID, BigInt(id)))}</td>
-                <td className="border-b border-line px-5 py-3 text-right">
-                  <span className="mr-3 inline-block h-[3px] w-16 bg-line-2 align-middle">
+                <td className="border-b border-line px-3 sm:px-5 py-3 text-text">{id}</td>
+                <td className="border-b border-line px-3 sm:px-5 py-3 text-faint">{shortAddr(depositAddress(VAULT_ID, BigInt(id)))}</td>
+                <td className="border-b border-line px-3 sm:px-5 py-3 text-right">
+                  <span className="mr-3 hidden h-[3px] w-16 bg-line-2 align-middle sm:inline-block">
                     <span className="block h-full bg-accent" style={{ width: `${Number((r.credited * 100n) / max)}%` }} />
                   </span>
                   {xlm(r.credited)}
                 </td>
-                <td className="border-b border-line px-5 py-3">
+                <td className="border-b border-line px-3 sm:px-5 py-3 max-sm:hidden">
                   <a href={txUrl(r.lastTx)} target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4 hover:text-accent">
                     {short(r.lastTx)}
                   </a>
@@ -174,21 +184,31 @@ export function LiveLedger() {
             ))}
             {book.untagged > 0n && (
               <tr>
-                <td className="border-b border-line px-5 py-3 text-faint" colSpan={2}>Sent to the plain vault address, no customer id</td>
-                <td className="border-b border-line px-5 py-3 text-right">{xlm(book.untagged)}</td>
-                <td className="border-b border-line" />
+                <td className="border-b border-line px-3 sm:px-5 py-3 text-faint" colSpan={2}>Sent to the plain vault address, no customer id</td>
+                <td className="border-b border-line px-3 sm:px-5 py-3 text-right">{xlm(book.untagged)}</td>
+                <td className="border-b border-line max-sm:hidden" />
               </tr>
             )}
             <tr>
-              <td className="border-b border-line px-5 py-3 text-faint" colSpan={2}>Withdrawn with both signatures</td>
-              <td className="border-b border-line px-5 py-3 text-right">{xlm(-book.withdrawn)}</td>
-              <td className="border-b border-line" />
+              <td className="border-b border-line px-3 sm:px-5 py-3 text-faint" colSpan={2}>Withdrawn with both signatures</td>
+              <td className="border-b border-line px-3 sm:px-5 py-3 text-right">{xlm(-book.withdrawn)}</td>
+              <td className="border-b border-line max-sm:hidden" />
             </tr>
             <tr className="text-text">
-              <td className="px-5 py-3" colSpan={2}>Vault holds</td>
-              <td className="px-5 py-3 text-right">{xlm(deposited - book.withdrawn)}</td>
-              <td />
+              <td className="px-3 sm:px-5 py-3" colSpan={2}>The vault should hold</td>
+              <td className="px-3 sm:px-5 py-3 text-right">{xlm(deposited - book.withdrawn)}</td>
+              <td className="max-sm:hidden" />
             </tr>
+            {onChain !== null && (
+              <tr className="text-text">
+                <td className="border-t border-line px-3 sm:px-5 py-3" colSpan={2}>The asset contract says it holds</td>
+                <td className="border-t border-line px-3 sm:px-5 py-3 text-right">
+                  {xlm(onChain)}
+                  <span className={`block sm:hidden ${verdict.color}`}>{verdict.text}</span>
+                </td>
+                <td className={`border-t border-line px-3 sm:px-5 py-3 max-sm:hidden ${verdict.color}`}>{verdict.text}</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
