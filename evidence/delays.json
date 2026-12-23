@@ -1,0 +1,51 @@
+{
+  "network": "testnet",
+  "generatedAt": "2026-12-23T04:49:44.392Z",
+  "vault": "CCX7BF5XF3Q3M3TK45XNJ7JVQLZYMDZPL7HZJ5YEAS23B2OB5O3HKNZX",
+  "wasmHash": "d43e73e9b8d93e429e2dc78cd02ae2ed836ea2c07b0009bc74fbca1c453a5432",
+  "delaySeconds": 60,
+  "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "amount": "10000000",
+  "treasury": "GDCV2TYJR4KZHVHVBYU5CTFVTSC2A2N2RPI4AK74J5AVO4L26MYER6OB",
+  "destination": "CAZMT32PJX3UMET77VMI65PIBCYTAOL2NMPZBFQD6PPIONWCWJRHO3GT",
+  "steps": {
+    "deploy": "e2cf286775ee57cc181f41e7e59ddba559dc97ea12254e158cf7d7c697f7ac64",
+    "deposit": "5b13f37c16647f7c615fa4ed42717642df9579e501755b2e4692d7e09e965f96",
+    "allow": "274cdeb036d6fe04ec96fb83d9a1ba55b8f45884a28c53dbccdfdc7f930c9c2e",
+    "pay the new destination": "5469c33836c3ef9fb0646eb888523e792d696ee9ceb90117b0a99d9e35e7036f",
+    "freeze": "563f7933a6453c8483114cdecd5f3ed78c15ccab862acfdef0845aa119242921",
+    "unfreeze": "2ffb83e884fe309625d70c15364692797fd726c198ea00d1f4be6aecf0c6e7b1",
+    "withdraw after the unfreeze": "855bae63fa6c1c1f3d08b5eb763fbca525c6a57ef5c298d0e62afde9b68d8462",
+    "freeze again": "7ac01550d6df7558920bdb67ac1fdced730a1735e4bc213fb87e782f63ef7979",
+    "start recovery": "376b8ef6ad18e4a4f26ee9eb7b3b44aa374c281650fe2edcfcc4334f02b39029",
+    "finish recovery": "2c0f1ef32b604cc968adc269e39ae8046dd979c23f9dc22819f8674e662ad71c",
+    "the new keys ask to unfreeze": "8971293242b88c863bea6bb668dd11c5e1292aef9e018f2eb055464b57cd15a0",
+    "the new keys withdraw": "3006fae410dba080f8c45b43132008da514a91f3421f4ac393c45e317a72adc2"
+  },
+  "refusals": [
+    {
+      "name": "pay the new destination before the delay",
+      "error": "DestinationNotAllowed"
+    },
+    {
+      "name": "withdraw before the unfreeze applies",
+      "error": "Frozen"
+    },
+    {
+      "name": "finish the recovery before the delay",
+      "error": "RecoveryNotReady"
+    },
+    {
+      "name": "the stolen keys cancel the recovery",
+      "error": "Frozen"
+    },
+    {
+      "name": "the stolen keys ask to unfreeze",
+      "error": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "the stolen keys withdraw",
+      "error": "HostError: Error(Auth, InvalidAction)"
+    }
+  ]
+}

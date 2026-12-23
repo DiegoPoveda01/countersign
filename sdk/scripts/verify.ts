@@ -51,18 +51,19 @@ const check = async (label: string, fn: () => Promise<boolean | string | { skip:
 /** What a successful transaction did, decoded from its envelope: a call, or a contract it created. */
 type Done = { contract: string; method: string; args: unknown[] } | { created: string; wasm: string };
 
-async function decodeTx(hash: string): Promise<Done> {
+async function decodeTx(hash: string): Promise<Done & { time: number }> {
   const res = await fetch(`${HORIZON}/transactions/${hash}`);
   if (!res.ok) throw new Error(`horizon ${res.status}`);
-  const tx = (await res.json()) as { successful: boolean; envelope_xdr: string };
+  const tx = (await res.json()) as { successful: boolean; envelope_xdr: string; created_at: string };
   if (!tx.successful) throw new Error("the transaction failed on chain");
+  const time = Date.parse(tx.created_at) / 1000;
   const parsed = TransactionBuilder.fromXDR(tx.envelope_xdr, vault.networkPassphrase);
   const [op] = parsed.operations;
   if (parsed.operations.length !== 1 || op.type !== "invokeHostFunction") throw new Error("not a contract call");
   const fn = op.func;
   if (fn.type === "hostFunctionTypeInvokeContract") {
     const c = fn.invokeContract;
-    return { contract: Address.fromScAddress(c.contractAddress).toString(), method: c.functionName.toString(), args: c.args.map(scValToNative) };
+    return { contract: Address.fromScAddress(c.contractAddress).toString(), method: c.functionName.toString(), args: c.args.map(scValToNative), time };
   }
   if (fn.type === "hostFunctionTypeCreateContractV2") {
     const { contractIdPreimage, executable } = fn.createContractV2;
@@ -70,7 +71,7 @@ async function decodeTx(hash: string): Promise<Done> {
     const id = xdr.HashIdPreimage.envelopeTypeContractId(
       new xdr.HashIdPreimageContractId({ networkId: sha256(Buffer.from(vault.networkPassphrase)), contractIdPreimage }),
     );
-    return { created: StrKey.encodeContract(sha256(id.toXDR())), wasm: toHex(executable.wasmHash.toXDR()) };
+    return { created: StrKey.encodeContract(sha256(id.toXDR())), wasm: toHex(executable.wasmHash.toXDR()), time };
   }
   throw new Error(`unexpected ${fn.type}`);
 }
@@ -248,6 +249,42 @@ await check("per-customer deposits rebuilt from chain events match the evidence"
     ? [...t.customers].map(([id, v]) => `${id}: ${xlm(v)}`).join(", ") + ` XLM, withdrawn ${xlm(t.withdrawn)}`
     : false;
 });
+
+// The vault of `npm run demo:delays`: the same code with a delay of one minute,
+// so its changes had time to apply.
+if (!mainnet) {
+  const d = JSON.parse(readFileSync(new URL("../../evidence/delays.json", import.meta.url), "utf8"));
+  const short = Vault.connect({ contractId: d.vault });
+  const call = (method: string, args: unknown[]) => (t: Done) => isCall(t, d.vault, method, args);
+  const pays = (to: string) => (t: Done) => isCall(t, d.asset, "transfer", [d.vault, to, BigInt(d.amount)]);
+  /** Both transactions did what they should, and the ledger closed the second at least the delay after the first. */
+  const waited = async (asked: string, was: (t: Done) => boolean, then: string, did: (t: Done) => boolean) => {
+    const [a, b] = await Promise.all([decodeTx(d.steps[asked]), decodeTx(d.steps[then])]);
+    return was(a) && did(b) && b.time - a.time >= d.delaySeconds && `${b.time - a.time} s later, tx ${d.steps[then].slice(0, 8)}`;
+  };
+  console.log(`\nvault ${d.vault}, with a ${d.delaySeconds} s delay\n`);
+  await check("it runs the vault's WASM, with that delay", async () => {
+    const code = await short.server.getContractWasmByContractId(d.vault);
+    const hash = createHash("sha256").update(code).digest("hex");
+    return hash === d.wasmHash && (await short.config()).delay === d.delaySeconds && hash.slice(0, 8);
+  });
+  await check("a new destination was paid only after the delay", () =>
+    waited("allow", call("allow", [d.destination]), "pay the new destination", pays(d.destination)),
+  );
+  await check("a frozen vault paid again only after the unfreeze waited out the delay", async () =>
+    call("freeze", [])(await decodeTx(d.steps.freeze)) &&
+    waited("unfreeze", call("unfreeze", []), "withdraw after the unfreeze", pays(d.treasury)),
+  );
+  await check("a recovery installed its new keys after the delay", () =>
+    waited("start recovery", call("start_recovery", [ANY]), "finish recovery", call("finish_recovery", [])),
+  );
+  await check("the vault now holds the keys the recovery proposed, and they withdrew", async () => {
+    const proposal = (await decodeTx(d.steps["start recovery"])) as unknown as { args: [{ ed: Uint8Array; pq: Uint8Array }] };
+    const now = await short.signers();
+    const [{ ed, pq }] = proposal.args;
+    return toHex(now.ed) === toHex(ed) && toHex(now.pq) === toHex(pq) && pays(d.treasury)(await decodeTx(d.steps["the new keys withdraw"]));
+  });
+}
 
 const rest = skipped ? `, ${skipped} skipped` : "";
 console.log(failed ? `\n${failed} check(s) failed${rest}` : `\nall checks passed${rest}`);

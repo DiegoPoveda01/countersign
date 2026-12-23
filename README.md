@@ -104,6 +104,16 @@ Vault [`CBBJFIVD…EHWL`](https://stellar.expert/explorer/testnet/contract/CBBJF
 
 On an earlier testnet vault ([`CAINXI2O…2QQ7`](https://stellar.expert/explorer/testnet/contract/CAINXI2O4W47IYIT77QJP66MVR2XW6RI4OM5E6TWUVDNXLWBSF5Y2QQ7)), 1 XLM went to the treasury with the split-signing CLI below ([`8df9ac79…dced5`](https://stellar.expert/explorer/testnet/tx/8df9ac79e20d91edca75a710c6146bb1c8f207891896f62fa9f62f3b6dddced5)); a 3 XLM request the same day was refused with `OverDailyLimit`.
 
+### The delays, run to the end
+
+The vault above waits 24 hours, so its run shows changes being asked for, refused early and vetoed. A second vault, [`CCX7BF5X…KNZX`](https://stellar.expert/explorer/testnet/contract/CCX7BF5XF3Q3M3TK45XNJ7JVQLZYMDZPL7HZJ5YEAS23B2OB5O3HKNZX), runs the same WASM with a delay of one minute and shows them take effect. `npm run demo:delays` repeats it in about 6 minutes; the run is in [`evidence/delays.json`](evidence/delays.json), and `npm run verify` checks on the ledger that each change came at least the delay after it was asked for.
+
+| Change | Before the delay | After it |
+|---|---|---|
+| A new destination ([`274cdeb0…9c2e`](https://stellar.expert/explorer/testnet/tx/274cdeb036d6fe04ec96fb83d9a1ba55b8f45884a28c53dbccdfdc7f930c9c2e)) | paying it: refused, `DestinationNotAllowed` | paid: [`5469c338…036f`](https://stellar.expert/explorer/testnet/tx/5469c33836c3ef9fb0646eb888523e792d696ee9ceb90117b0a99d9e35e7036f) |
+| Unfreeze ([`2ffb83e8…e7b1`](https://stellar.expert/explorer/testnet/tx/2ffb83e884fe309625d70c15364692797fd726c198ea00d1f4be6aecf0c6e7b1)) | a withdrawal: refused, `Frozen` | withdrawn: [`855bae63…8462`](https://stellar.expert/explorer/testnet/tx/855bae63fa6c1c1f3d08b5eb763fbca525c6a57ef5c298d0e62afde9b68d8462) |
+| Recovery, both keys stolen and the vault frozen ([`376b8ef6…9029`](https://stellar.expert/explorer/testnet/tx/376b8ef6ad18e4a4f26ee9eb7b3b44aa374c281650fe2edcfcc4334f02b39029)) | finishing it: refused, `RecoveryNotReady`; the stolen keys cancelling it: refused, `Frozen` | new keys installed: [`2c0f1ef3…d71c`](https://stellar.expert/explorer/testnet/tx/2c0f1ef32b604cc968adc269e39ae8046dd979c23f9dc22819f8674e662ad71c). They unfreeze and withdraw: [`3006fae4…adc2`](https://stellar.expert/explorer/testnet/tx/3006fae410dba080f8c45b43132008da514a91f3421f4ac393c45e317a72adc2); the stolen keys are refused |
+
 Cost of the second key: the signed withdrawal is 4,692 bytes (the ML-DSA-65 signature alone is 3,309) and uses about 4.8M CPU instructions, well inside one Soroban transaction.
 
 ## Mainnet
@@ -232,7 +242,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 | [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 44 tests: withdrawals of a real Stellar asset signed at run time with both keys, signatures (either key alone, foreign keys, wrong payload), destinations, someone else's funds, daily limit per asset, across transfers and its reset, delays, freeze and the delayed unfreeze, veto, recovery and its cancellation, stolen keys against a freeze, rotation, replacing a hostile guardian or recovery address, no policy change while frozen, storage lifetime, muxed deposits and destinations, constructor limits. |
 | [`sdk/`](sdk/src) | `countersign-vault-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, balances per customer. |
 | [`sdk/test`](sdk/test) | SDK tests, including a prepared withdrawal changed in transit (destination, amount, expiry, fee payer) and the review shown before signing. |
-| [`sdk/scripts`](sdk/scripts) | `demo.ts` (the one-command testnet run), `verify.ts` (checks the evidence), `cli.ts` (the CLI), `fixtures.ts` (contract test vectors). |
+| [`sdk/scripts`](sdk/scripts) | `demo.ts` (the one-command testnet run), `delays.ts` (the delays run to the end), `verify.ts` (checks the evidence), `cli.ts` (the CLI), `fixtures.ts` (contract test vectors). |
 | [`web/`](web) | Landing page with a live policy panel and a live per-customer ledger, both read from testnet in the browser. Next.js 16, React 19, Tailwind 4, Motion; every illustration is SVG drawn in code. |
 | [`THREAT_MODEL.md`](THREAT_MODEL.md) | What each key and role can do, the attacks the vault stops, and what it does not cover. |
 | [`AGENTS.md`](AGENTS.md) | Where to check each claim, and how to build, test and change the code, for reviewers and coding agents. |

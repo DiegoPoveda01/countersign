@@ -54,6 +54,7 @@ What `verify` proves: the vault on testnet runs the recorded code with the recor
 | Both keys stolen: still only approved destinations, within a daily limit per asset | `check_destination`, `spend` | `cargo test destination`; `cargo test limit`; demo, the steps that start "both keys, but" |
 | A signed withdrawal moves the token and a refused one moves nothing | `__check_auth`, reached from the asset contract's own `transfer` | `cargo test tokens`: nothing is mocked, the entries are signed in the test |
 | Loosening the policy waits; tightening is immediate | `set_limit`, `allow`, `disallow` | `cargo test raising_the_limit`; `cargo test waits` |
+| After the wait, a new destination, an unfreeze and a recovery do take effect | `allow`, `unfreeze`, `finish_recovery` | `verify`, the vault with a 60 s delay: it compares ledger times; `npm run demo:delays` repeats it (about 6 minutes) |
 | A freeze holds against both keys | `freeze`, `unfreeze`, `rotate`, `cancel_recovery`, `allow`, `disallow`, `set_limit` | `cargo test stolen_keys_cannot_outrun`; `cargo test frozen_vault`; demo, from "guardian freezes the vault" |
 | The guardian cannot move funds; a hostile guardian or recovery address can be replaced | `freeze`, `veto`, `replace_guardian`, `replace_recovery` | `cargo test guardian`; `cargo test hostile`; demo, the last two steps |
 | Guardian and recovery need both signatures too | `contracts/role/src/lib.rs` | `cargo test -p countersign-role`; `verify` checks the live contracts' code hash |
@@ -71,9 +72,10 @@ What is not done or not covered is stated, not hidden: the README's "What is rea
 | `contracts/vault/src/lib.rs` | The vault. Start at `__check_auth`; the policy functions are above it |
 | `contracts/role/src/lib.rs` | The account used as guardian and as recovery address: both signatures for every action |
 | `sdk/src/vault.ts` | The client: deploy, deposit, withdraw, policy calls, split signing |
-| `sdk/scripts/` | `demo.ts`, `verify.ts`, `cli.ts`, `mainnet.ts`, `sync-readme.ts` (updates the README after a demo), `fixtures.ts` (test vectors for the contract tests) |
+| `sdk/scripts/` | `demo.ts`, `delays.ts`, `verify.ts`, `cli.ts`, `mainnet.ts`, `sync-readme.ts` (updates the README after a demo), `fixtures.ts` (test vectors for the contract tests) |
 | `web/` | Next.js 16 site. No backend: it reads testnet from the browser and imports the SDK from `../sdk` |
 | `evidence/testnet.json` | Written by the demo; read by `verify` and by the site |
+| `evidence/delays.json` | Written by `npm run demo:delays`; read by `verify` |
 | `evidence/mainnet.json` | The mainnet run |
 | `.github/workflows/` | `ci.yml`; `refresh-testnet.yml` repeats the demo on 27 December so its events stay readable; `mainnet-usdc-withdrawal.yml` submits one pre-signed withdrawal |
 

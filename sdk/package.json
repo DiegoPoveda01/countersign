@@ -12,6 +12,7 @@
   "scripts": {
     "fixtures": "node scripts/fixtures.ts",
     "demo": "node scripts/demo.ts",
+    "demo:delays": "node scripts/delays.ts",
     "mainnet": "node scripts/mainnet.ts",
     "verify": "node scripts/verify.ts",
     "cli": "node scripts/cli.ts",
