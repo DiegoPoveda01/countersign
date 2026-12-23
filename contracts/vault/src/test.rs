@@ -786,3 +786,116 @@ fn deposits_to_muxed_addresses_land_in_the_vault() {
     }
     assert_eq!(xlm.balance(&f.vault), 150);
 }
+
+// ---- A real token, end to end ----------------------------------------------
+
+/// A vault holding 1,000 of a real Stellar asset contract, allowed to send
+/// `LIMIT` a day to `f.treasury`. Nothing is mocked from here on.
+fn funded() -> Fixture {
+    let mut f = setup();
+    let sac = f
+        .env
+        .register_stellar_asset_contract_v2(Address::generate(&f.env));
+    f.asset = sac.address();
+    let config = Config {
+        guardian: f.guardian.clone(),
+        recovery: f.recovery.clone(),
+        delay: DELAY,
+    };
+    let limits = map![&f.env, (f.asset.clone(), LIMIT)];
+    let allowed = vec![&f.env, f.treasury.clone()];
+    f.vault = f.env.register(Vault, (pk(&f.env), config, limits, allowed));
+    f.env.mock_all_auths();
+    token::StellarAssetClient::new(&f.env, &f.asset).mint(&f.vault, &1_000);
+    f.env.set_auths(&[]);
+    f
+}
+
+/// Calls the token's `transfer(vault, to, amount)` with an authorization entry
+/// signed at run time, as the network receives it. `pq_seed` picks the
+/// ML-DSA-65 key: the vault's is `[7; 32]`.
+fn pay(f: &Fixture, to: &Address, amount: i128, nonce: i64, pq_seed: [u8; 32]) -> bool {
+    use ed25519_dalek::Signer as _;
+    use ml_dsa::{signature::Signer as _, MlDsa65, SigningKey};
+    use soroban_sdk::xdr;
+
+    let env = &f.env;
+    let args: Vec<Val> = vec![
+        env,
+        f.vault.into_val(env),
+        to.into_val(env),
+        amount.into_val(env),
+    ];
+    let invocation = xdr::SorobanAuthorizedInvocation {
+        function: xdr::SorobanAuthorizedFunction::ContractFn(xdr::InvokeContractArgs {
+            contract_address: (&f.asset).into(),
+            function_name: "transfer".try_into().unwrap(),
+            args: args.into(),
+        }),
+        sub_invocations: Default::default(),
+    };
+    let expiration = env.ledger().sequence() + 10;
+    let preimage =
+        xdr::HashIdPreimage::SorobanAuthorization(xdr::HashIdPreimageSorobanAuthorization {
+            network_id: xdr::Hash(env.ledger().network_id().to_array()),
+            nonce,
+            signature_expiration_ledger: expiration,
+            invocation: invocation.clone(),
+        });
+    let bytes = xdr::WriteXdr::to_xdr(&preimage, xdr::Limits::none()).unwrap();
+    let payload = env
+        .crypto()
+        .sha256(&Bytes::from_slice(env, &bytes))
+        .to_array();
+
+    let ed = ed25519_dalek::SigningKey::from_bytes(&[3; 32]).sign(&payload);
+    let pq = SigningKey::<MlDsa65>::from_seed(&pq_seed.into()).sign(&payload);
+    let sig = HybridSig {
+        ed: BytesN::from_array(env, &ed.to_bytes()),
+        pq: BytesN::from_array(env, &pq.encode().into()),
+    };
+    let sig: Val = sig.into_val(env);
+    env.set_auths(&[xdr::SorobanAuthorizationEntry {
+        credentials: xdr::SorobanCredentials::Address(xdr::SorobanAddressCredentials {
+            address: (&f.vault).into(),
+            nonce,
+            signature_expiration_ledger: expiration,
+            signature: xdr::ScVal::try_from_val(env, &sig).unwrap(),
+        }),
+        root_invocation: invocation,
+    }]);
+    token::Client::new(env, &f.asset)
+        .try_transfer(&f.vault, to, &amount)
+        .is_ok()
+}
+
+#[test]
+fn a_signed_withdrawal_moves_real_tokens() {
+    let f = funded();
+    let token = token::Client::new(&f.env, &f.asset);
+    assert!(pay(&f, &f.treasury, 60, 1, [7; 32]));
+    assert_eq!(token.balance(&f.treasury), 60);
+    assert_eq!(token.balance(&f.vault), 940);
+
+    // The day's limit counts what really left: 41 more is over it, 40 is not.
+    assert!(!pay(&f, &f.treasury, 41, 2, [7; 32]));
+    assert_eq!(token.balance(&f.vault), 940);
+    assert!(pay(&f, &f.treasury, 40, 3, [7; 32]));
+    assert_eq!(token.balance(&f.vault), 900);
+}
+
+#[test]
+fn a_refused_withdrawal_moves_no_tokens() {
+    let f = funded();
+    let token = token::Client::new(&f.env, &f.asset);
+    let thief = Address::generate(&f.env);
+    // The right Ed25519 key with another ML-DSA-65 key; then both right keys
+    // sending somewhere nobody approved.
+    assert!(!pay(&f, &f.treasury, 10, 1, [8; 32]));
+    assert!(!pay(&f, &thief, 10, 2, [7; 32]));
+    assert_eq!(token.balance(&f.vault), 1_000);
+    assert_eq!(token.balance(&f.treasury), 0);
+    assert_eq!(token.balance(&thief), 0);
+    // The same call with the right keys and place goes through.
+    assert!(pay(&f, &f.treasury, 10, 3, [7; 32]));
+}
