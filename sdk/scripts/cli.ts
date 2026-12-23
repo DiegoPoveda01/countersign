@@ -16,15 +16,17 @@
 //
 // Read-only commands: address, balances, policy. `keys` makes a new key pair
 // as two files, one per custodian, plus the public half. `payer`, `deploy` and
-// `deposit` set up a vault of your own on testnet. `freeze` and `veto` are the
-// guardian's, for when something looks wrong.
+// `deposit` set up a vault of your own on testnet. The other prepare-* commands
+// change the vault's policy or keys, signed and submitted like a withdrawal.
+// `freeze` and `veto` are the guardian's, for when something looks wrong;
+// `start-recovery` is the recovery address's, for when a vault key is lost.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Address, Keypair, nativeToScVal, type xdr } from "@stellar/stellar-sdk";
 import {
   Vault,
   depositAddress,
@@ -48,15 +50,23 @@ const USAGE = `usage:
                        --allow G... --limit N [--asset C...] [--delay-hours 24]
   countersign deposit  <vault> <customer-id> --amount N [--asset C...]
   countersign prepare  <vault> --to G... --amount N --payer G... [--asset C...] [--out req.json]
+  countersign prepare-limit    <vault> --limit N --payer G... [--asset C...] [--out req.json]
+  countersign prepare-allow    <vault> <address> --payer G... [--out req.json]
+  countersign prepare-disallow <vault> <address> --payer G... [--out req.json]
+  countersign prepare-rotate   <vault> --keys new.pub.json --payer G... [--out req.json]
   countersign prepare-unfreeze <vault> --payer G... [--out req.json]
+  countersign prepare-cancel-recovery <vault> --payer G... [--out req.json]
   countersign sign     <req.json> --ed <key.json> | --pq <key.json> [--yes]
   countersign submit   <req.json>
   countersign freeze   <vault> --ed <key.json> --pq <key.json>             (the guardian's keys)
   countersign veto     <vault> <address> --ed <key.json> --pq <key.json>   (the guardian's keys)
+  countersign start-recovery  <vault> --keys new.pub.json --ed <key.json> --pq <key.json>
+                              (the recovery address's keys)
+  countersign finish-recovery <vault>                    (anyone, once the delay has passed)
 
 Amounts are XLM, or the Stellar asset whose contract --asset names (7 decimals).
-deploy, deposit, submit, freeze and veto pay fees from --payer-key payer.key.json
-or from the secret in COUNTERSIGN_PAYER_SECRET.`;
+Commands that send a transaction pay fees from --payer-key payer.key.json or from
+the secret in COUNTERSIGN_PAYER_SECRET.`;
 
 /** Request file: a prepared call plus whatever signatures have been added. */
 type Request = PreparedCall & { ed?: string[]; pq?: string[] };
@@ -110,12 +120,12 @@ function payerKey(): Keypair {
     : process.env.COUNTERSIGN_PAYER_SECRET;
   return Keypair.fromSecret(need(secret, "--payer-key or COUNTERSIGN_PAYER_SECRET"));
 }
-/** The guardian's two key files, used together: freezing cannot wait for a second machine. */
-async function asGuardian(vault: Vault) {
+/** Both key files of the guardian or the recovery address, used together: freezing cannot wait for a second machine. */
+async function asRole(vault: Vault, role: "guardian" | "recovery") {
   const { edSeed } = readJSON<{ edSeed?: string }>(need(values.ed, "--ed"));
   const { pqSeed } = readJSON<{ pqSeed?: string }>(need(values.pq, "--pq"));
   const keys = { edSeed: fromHex(need(edSeed, "edSeed in key file")), pqSeed: fromHex(need(pqSeed, "pqSeed in key file")) };
-  return { contract: (await vault.config()).guardian, signer: hybridSigner(keys), feePayer: payerKey() };
+  return { contract: (await vault.config())[role], signer: hybridSigner(keys), feePayer: payerKey() };
 }
 const readPublic = (file: string) => {
   const j = readJSON<{ ed?: string; pq?: string }>(file);
@@ -130,6 +140,28 @@ function writeRequest(req: Awaited<ReturnType<Vault["prepare"]>>) {
   else process.stdout.write(json);
   console.error(`${req.payloads.length} payload(s) to sign with both keys, valid until ledger ${req.validUntil}`);
 }
+
+/** Writes the request for a call the vault makes to itself, signed like a withdrawal. */
+async function prepareChange(vault: Vault, method: string, args: xdr.ScVal[]) {
+  writeRequest(await vault.prepare({ contract: vault.contractId, method, args, feePayer: need(values.payer, "--payer") }));
+}
+const addressArg = (a: string) => new Address(a).toScVal();
+
+/** An argument as a custodian can check it: a key's hash is what `keys` printed. */
+function show(arg: unknown): string {
+  if (arg instanceof Uint8Array) return arg.length > 32 ? `ml-dsa-65 key sha256 ${sha256(arg)}` : toHex(arg);
+  return typeof arg === "bigint" ? `${Number(arg) / 1e7}` : String(arg);
+}
+
+/** What a submitted change did, by contract method. */
+const DONE: Record<string, string> = {
+  set_limit: "limit changed: a lower one applies now, a higher one after the vault's delay",
+  allow: "approved: it can receive funds after the vault's delay, unless the guardian vetoes it",
+  disallow: "removed: it can no longer receive funds",
+  rotate: "new keys installed: the old ones no longer sign",
+  unfreeze: "asked to unfreeze: the vault opens after its delay, unless the guardian freezes it again",
+  cancel_recovery: "recovery cancelled: the current keys stay",
+};
 
 switch (command) {
   case "address": {
@@ -262,11 +294,38 @@ switch (command) {
     break;
   }
 
+  case "prepare-limit": {
+    const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    const limit = nativeToScVal(stroops(need(values.limit, "--limit")), { type: "i128" });
+    await prepareChange(vault, "set_limit", [addressArg(values.asset ?? vault.nativeAsset), limit]);
+    break;
+  }
+
+  case "prepare-allow":
+  case "prepare-disallow": {
+    const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    await prepareChange(vault, command.slice("prepare-".length), [addressArg(need(extra, "<address>"))]);
+    break;
+  }
+
+  case "prepare-rotate": {
+    const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    const next = readPublic(need(values.keys, "--keys"));
+    await prepareChange(vault, "rotate", [nativeToScVal(next.ed), nativeToScVal(next.pq)]);
+    break;
+  }
+
+  case "prepare-cancel-recovery": {
+    const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    await prepareChange(vault, "cancel_recovery", []);
+    break;
+  }
+
   // Opening a frozen vault is signed like a withdrawal, one key at a time.
   case "prepare-unfreeze": {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
     if (!(await vault.frozen())) fail("the vault is not frozen");
-    writeRequest(await vault.prepareUnfreeze(need(values.payer, "--payer")));
+    await prepareChange(vault, "unfreeze", []);
     break;
   }
 
@@ -285,7 +344,7 @@ switch (command) {
       console.log(`to       ${review.transfer.to}`);
     } else {
       console.log(`calls    ${review.method} on ${review.contract}`);
-      for (const a of review.args) console.log(`         ${a instanceof Uint8Array ? toHex(a) : String(a)}`);
+      for (const a of review.args) console.log(`         ${show(a)}`);
     }
     console.log(`valid    about ${minutes} more minutes`);
     if (!values.yes) {
@@ -322,15 +381,14 @@ switch (command) {
     const sigs = req.payloads.map((_, i) => ({ ed: fromHex(req.ed![i]), pq: fromHex(req.pq![i]) }));
     const r = await vault.submitPrepared(req, sigs, payer);
     if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
-    if (req.method === "unfreeze") console.log("asked to unfreeze: the vault opens after its delay, unless the guardian freezes it again");
-    else console.log(`released  ${r.hash}`);
+    console.log(DONE[req.method] ?? `released  ${r.hash}`);
     console.log(`https://stellar.expert/explorer/testnet/tx/${r.hash}`);
     break;
   }
 
   case "freeze": {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
-    const r = await vault.freeze(await asGuardian(vault));
+    const r = await vault.freeze(await asRole(vault, "guardian"));
     if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
     console.log(`frozen: no withdrawals until the vault's keys ask to open it and the delay passes`);
     console.log(`https://stellar.expert/explorer/testnet/tx/${r.hash}`);
@@ -340,9 +398,28 @@ switch (command) {
   case "veto": {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
     const what = need(extra, "<address>");
-    const r = await vault.veto(what, await asGuardian(vault));
+    const r = await vault.veto(what, await asRole(vault, "guardian"));
     if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
     console.log(`vetoed the pending change for ${what}`);
+    console.log(`https://stellar.expert/explorer/testnet/tx/${r.hash}`);
+    break;
+  }
+
+  case "start-recovery": {
+    const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    const next = readPublic(need(values.keys, "--keys"));
+    const r = await vault.startRecovery(next, await asRole(vault, "recovery"));
+    if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
+    console.log("new keys proposed: finish-recovery installs them after the delay, unless the current keys cancel");
+    console.log(`https://stellar.expert/explorer/testnet/tx/${r.hash}`);
+    break;
+  }
+
+  case "finish-recovery": {
+    const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    const r = await vault.finishRecovery(payerKey());
+    if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
+    console.log("recovered: the new keys sign from now on");
     console.log(`https://stellar.expert/explorer/testnet/tx/${r.hash}`);
     break;
   }
