@@ -82,8 +82,8 @@ export default function Home() {
             <h2 className={h2}>How a coin gets in, and how it gets out.</h2>
             <Reveal delay={0.15}>
               <p className={lead}>
-                Exchanges keep customer funds in one omnibus wallet. Countersign makes that wallet quantum‑safe without
-                changing how deposits arrive. The wallet that sends has to accept W… addresses; for one that does not yet,
+                Exchanges pool customer funds. Countersign holds the bulk of that pool: customers deposit straight into the
+                vault, and it refills the hot wallet that pays them out, up to a daily limit. The wallet that sends has to accept W… addresses; for one that does not yet,
                 receive at an M… address and sweep into the vault.
               </p>
             </Reveal>
@@ -326,7 +326,8 @@ export default function Home() {
                 <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-text">One contract, a ledger per customer.</h3>
                 <p className="mt-4 max-w-[420px] text-[15px] leading-relaxed text-muted">
                   Every deposit event names the customer it belongs to. This table is rebuilt in your browser from the
-                  asset contract&apos;s events on a public testnet node, with no backend and no database.
+                  asset contract&apos;s events on a public testnet node, with no backend and no database, and checked
+                  against the balance the ledger holds.
                 </p>
               </div>
               <Reveal delay={0.1}>
@@ -350,9 +351,10 @@ export default function Home() {
                 <a href="https://stellar.org/quantum-readiness" target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
                   quantum readiness
                 </a>
-                ), and lists Crossmint, Utila and Volta Circuit as supporting post-quantum signatures already. Those protect
-                the keys. Countersign starts from the day the keys are lost: its limits, allowlist and delays still hold when
-                both are in the wrong hands.
+                ), and lists Crossmint, Utila and Volta Circuit as supporting post-quantum signatures already. Volta&apos;s
+                version 2, on testnet, adds delays and vetoes by its owners. Countersign requires both signatures every time,
+                and starts from the day the keys are lost: its allowlist, daily limit and freeze still hold when both are in
+                the wrong hands.
               </p>
             </Reveal>
             <div>
@@ -409,11 +411,11 @@ export default function Home() {
         <section>
           <div className={`${wrap} grid items-center gap-12 [&>*]:min-w-0 py-32 lg:grid-cols-[1.2fr_1fr]`}>
             <div>
-              <h2 className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}>Move the omnibus wallet before the quantum computer arrives.</h2>
+              <h2 className={`${h2} max-w-[760px] text-[clamp(36px,4.6vw,56px)]`}>Move the reserves before the quantum computer arrives.</h2>
               <Reveal delay={0.15}>
                 <ul className="mt-6 max-w-[560px] space-y-3 text-[15px] leading-relaxed text-muted">
                   <li>
-                    <span className="text-text">Pilot beside the hot wallet.</span> One vault, your treasury as the only
+                    <span className="text-text">Pilot beside the hot wallet.</span> One vault, that wallet as the only
                     destination, a small daily limit.
                   </li>
                   <li>
