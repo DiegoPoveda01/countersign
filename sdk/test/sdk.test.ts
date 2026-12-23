@@ -1,10 +1,11 @@
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { Keypair, StrKey } from "@stellar/stellar-sdk";
+import { Address, Keypair, StrKey, nativeToScVal } from "@stellar/stellar-sdk";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   SIZES,
+  Vault,
   depositAddress,
   ed25519OnlySigner,
   generateKeys,
@@ -79,4 +80,41 @@ test("transfer events become per-customer balances", () => {
   assert.equal(t.untagged, 7n);
   assert.equal(t.withdrawn, 15n);
   assert.equal(t.net, 92n);
+});
+
+test("payments from and to the asset's issuer are counted", () => {
+  const issuer = Keypair.random().publicKey();
+  const at = (topic: unknown[], value: unknown) => toMovement(VAULT, { topic, value, txHash: "t", ledger: 1 });
+  const minted = at(["mint", VAULT, `USDC:${issuer}`], { amount: 5n, to_muxed_id: 1001n });
+  assert.deepEqual(minted, { kind: "deposit", customerId: 1001n, amount: 5n, counterparty: issuer, txHash: "t", ledger: 1 });
+  for (const name of ["burn", "clawback"]) {
+    const m = at([name, VAULT, `USDC:${issuer}`], 2n);
+    assert.deepEqual([m?.kind, m?.amount, m?.counterparty], ["withdrawal", 2n, issuer]);
+  }
+  assert.equal(at(["mint", issuer, `USDC:${issuer}`], 5n), null);
+});
+
+test("a ledger with more events than one page hides no deposit", async () => {
+  const vault = Vault.connect({ contractId: VAULT });
+  const sender = Keypair.random().publicKey();
+  const event = (i: number, ledger: number, customer: bigint) => ({
+    id: String(i).padStart(6, "0"),
+    ledger,
+    txHash: `t${i}`,
+    topic: [nativeToScVal("transfer", { type: "symbol" }), new Address(sender).toScVal(), new Address(VAULT).toScVal(), nativeToScVal("native")],
+    value: nativeToScVal({ amount: 1n, to_muxed_id: customer }, { type: { amount: ["symbol", "i128"], to_muxed_id: ["symbol", "u64"] } }),
+  });
+  // 450 in ledger 1000, one later in the same range, one in the next range.
+  const all = [...Array.from({ length: 450 }, (_, i) => event(i, 1000, 666n)), event(450, 1500, 1001n), event(451, 3500, 1002n)];
+  Object.assign(vault.server, {
+    getLatestLedger: async () => ({ sequence: 4000 }),
+    getEvents: async (r: { startLedger?: number; endLedger?: number; cursor?: string; limit: number }) => {
+      const events = all
+        .filter((e) => (r.cursor ? e.id > r.cursor : e.ledger >= r.startLedger! && e.ledger < r.endLedger!))
+        .slice(0, r.limit);
+      return { events, cursor: events.at(-1)?.id ?? "" };
+    },
+  });
+  const { customers } = tally(await vault.movements(vault.nativeAsset, 900));
+  assert.deepEqual([customers.get(666n), customers.get(1001n), customers.get(1002n)], [450n, 1n, 1n]);
 });

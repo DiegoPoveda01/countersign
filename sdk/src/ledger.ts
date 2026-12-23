@@ -5,6 +5,9 @@
  * asset contract: `to` is the vault and the value carries `to_muxed_id`, the
  * customer. Withdrawals are transfers out of the vault; the contract does not
  * tag them with a customer, so they are reported at vault level.
+ *
+ * When the other side is the asset's issuer, the asset contract emits `mint`
+ * or `burn` instead, and `clawback` when the issuer takes funds back.
  */
 
 export interface Movement {
@@ -18,7 +21,7 @@ export interface Movement {
   ledger: number;
 }
 
-/** A `transfer` event already decoded to native values (topics and value). */
+/** An asset contract event already decoded to native values (topics and value). */
 export interface TransferEvent {
   topic: unknown[];
   value: unknown;
@@ -26,10 +29,16 @@ export interface TransferEvent {
   ledger: number;
 }
 
-/** Reads one transfer event from the vault's point of view, or null if it does not touch the vault. */
+/** Reads one event from the vault's point of view, or null if it does not touch the vault. */
 export function toMovement(vaultId: string, e: TransferEvent): Movement | null {
-  const [name, from, to] = e.topic;
-  if (name !== "transfer") return null;
+  const name = e.topic[0];
+  // The last topic is the asset, "CODE:ISSUER".
+  const issuer = String(e.topic.at(-1)).split(":")[1];
+  let from: unknown, to: unknown;
+  if (name === "transfer") [, from, to] = e.topic;
+  else if (name === "mint") [from, to] = [issuer, e.topic[1]];
+  else if (name === "burn" || name === "clawback") [from, to] = [e.topic[1], issuer];
+  else return null;
   const tagged = typeof e.value === "object" && e.value !== null && "amount" in e.value;
   const amount = BigInt(tagged ? (e.value as { amount: bigint }).amount : (e.value as bigint));
   const muxed = tagged ? (e.value as { to_muxed_id?: bigint }).to_muxed_id : undefined;

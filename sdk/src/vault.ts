@@ -243,14 +243,15 @@ export class Vault {
     endLedger: number,
     filters: rpc.Server.GetEventsRequest["filters"],
   ): Promise<rpc.Api.EventResponse[]> {
-    const out = new Map<string, rpc.Api.EventResponse>();
-    for (let from = startLedger; ; ) {
-      const page = await retryBusy(() => this.server.getEvents({ startLedger: from, endLedger, filters, limit: 200 }));
-      const before = out.size;
-      for (const e of page.events) out.set(e.id, e);
-      // A full page: read the rest of the range from the last ledger seen.
-      if (page.events.length < 200 || out.size === before) return [...out.values()];
-      from = page.events[page.events.length - 1].ledger;
+    const out: rpc.Api.EventResponse[] = [];
+    let page = await retryBusy(() => this.server.getEvents({ startLedger, endLedger, filters, limit: 200 }));
+    for (;;) {
+      // A cursor cannot be combined with an end ledger, so later pages may run past it.
+      const inRange = page.events.filter((e) => e.ledger < endLedger);
+      out.push(...inRange);
+      if (page.events.length < 200 || inRange.length < page.events.length) return out;
+      const { cursor } = page;
+      page = await retryBusy(() => this.server.getEvents({ cursor, filters, limit: 200 }));
     }
   }
 
