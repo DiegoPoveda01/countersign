@@ -3,6 +3,7 @@
 //
 //   cd sdk && npm install && npm run verify
 //   npm run verify -- mainnet
+//   npm run verify -- mainnet-v1
 //
 // 1. the vault runs the published WASM and stores the published keys and policy
 // 2. every deposit address decodes to (vault, customer id), and its tx paid the
@@ -15,16 +16,20 @@
 //    (nothing is submitted)
 // 6. per-customer balances rebuilt from chain events match the deposits
 //
-// Mainnet runs the first contract version: its guardian and recovery address are
-// plain accounts, so 4 does not apply, and its run recorded no signature for 5.
+// The mainnet runs recorded no signature for 5. mainnet-v1 is the first contract
+// version (evidence/mainnet-v1.json): its guardian and recovery address are plain
+// accounts, so 4 does not apply to it.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Address, Keypair, Networks, StrKey, TransactionBuilder, hash as sha256, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { SIZES, Vault, fromHex, generateKeys, hybridSigner, parseDepositAddress, reviewPrepared, tally, toHex, type WithdrawResult } from "../src/index.ts";
 
 const network = process.argv[2] ?? "testnet";
-if (network !== "testnet" && network !== "mainnet") throw new Error(`usage: npm run verify [-- mainnet], not "${network}"`);
-const mainnet = network === "mainnet";
+if (!["testnet", "mainnet", "mainnet-v1"].includes(network))
+  throw new Error(`usage: npm run verify [-- mainnet | mainnet-v1], not "${network}"`);
+const mainnet = network !== "testnet";
+/** The first mainnet vault: Ed25519 guardian and recovery, no delay on unfreezing. */
+const v1 = network === "mainnet-v1";
 const HORIZON = mainnet ? "https://horizon.stellar.org" : "https://horizon-testnet.stellar.org";
 const chain = mainnet ? { rpcUrl: "https://mainnet.sorobanrpc.com", networkPassphrase: Networks.PUBLIC } : {};
 const evidence = JSON.parse(readFileSync(new URL(`../../evidence/${network}.json`, import.meta.url), "utf8"));
@@ -103,7 +108,7 @@ await check("vault enforces the published policy (daily limit, treasury, guardia
     vault.policy(evidence.policy.asset),
     vault.allowedFrom(evidence.policy.treasury),
     vault.frozen(),
-    mainnet ? null : vault.unfreezeAt(), // the first version has no delay on unfreezing
+    v1 ? null : vault.unfreezeAt(),
     vault.recovery(),
   ]);
   const ok =
@@ -119,13 +124,13 @@ await check("vault enforces the published policy (daily limit, treasury, guardia
   return ok ? `${Number(policy.limit) / 1e7} XLM a day, ${config.delay / 3600} h delay${state}` : false;
 });
 
-if (!mainnet)
+if (!v1)
   await check("guardian and recovery address each need Ed25519 and ML-DSA-65", async () => {
     const roles = [evidence.policy.guardian, evidence.policy.recovery] as string[];
     const same = await Promise.all(
       roles.map(async (contractId) => {
         const code = await vault.server.getContractWasmByContractId(contractId);
-        const { ed, pq } = await Vault.connect({ contractId }).signers();
+        const { ed, pq } = await Vault.connect({ contractId, ...chain }).signers();
         const hash = createHash("sha256").update(code).digest("hex");
         return hash === evidence.roleWasmHash && ed.length === SIZES.edPk && pq.length === SIZES.pqPk;
       }),
@@ -150,10 +155,18 @@ const created = (wasm: string, address?: string) => (t: Done) =>
   "created" in t && t.wasm === wasm && (address === undefined || t.created === address);
 const onVault = (method: string, args: unknown[]) => (t: Done) => isCall(t, evidence.vault, method, args);
 const paid = (stroops: bigint) => (t: Done) => isCall(t, policy.asset, "transfer", [evidence.vault, policy.treasury, stroops]);
-const ON_MAINNET: Record<string, (t: Done) => boolean> = {
+const ON_MAINNET_V1: Record<string, (t: Done) => boolean> = {
   deploy: created(wasmHash, evidence.vault),
   "withdraw 0.5 XLM to treasury": paid(5_000_000n),
   "withdraw 0.9 XLM to treasury (within the limit)": paid(9_000_000n),
+};
+const ON_MAINNET: Record<string, (t: Done) => boolean> = {
+  "deploy guardian": created(roleWasmHash, policy.guardian),
+  "deploy recovery": created(roleWasmHash, policy.recovery),
+  deploy: created(wasmHash, evidence.vault),
+  "withdraw 0.5 XLM to treasury": paid(5_000_000n),
+  "guardian freeze": onVault("freeze", []),
+  "unfreeze (pending 24 h)": onVault("unfreeze", []),
 };
 const ON_TESTNET: Record<string, (t: Done) => boolean> = {
   "deploy guardian": created(roleWasmHash),
@@ -171,14 +184,14 @@ const ON_TESTNET: Record<string, (t: Done) => boolean> = {
   "deploy new recovery": created(roleWasmHash, policy.recovery),
   "replace the recovery address": onVault("replace_recovery", [policy.recovery]),
 };
-const EXPECTED = mainnet ? ON_MAINNET : ON_TESTNET;
+const EXPECTED = v1 ? ON_MAINNET_V1 : mainnet ? ON_MAINNET : ON_TESTNET;
 for (const name of Object.keys(EXPECTED))
   if (!evidence.actions.some((a: { name: string }) => a.name === name)) await check(`${name}: recorded`, async () => false);
 for (const a of evidence.actions as { name: string; hash: string }[]) {
   await check(`${a.name}: tx ${a.hash.slice(0, 8)} did that`, async () => EXPECTED[a.name]?.(await decodeTx(a.hash)) ?? false);
 }
 
-if (mainnet) {
+if (v1) {
   const { asset, dailyLimit, setLimit, deposit, withdrawal: out } = evidence.usdc;
   await check(`USDC limit of ${Number(dailyLimit) / 1e7} a day: tx ${setLimit.slice(0, 8)} set it`, async () =>
     onVault("set_limit", [asset, BigInt(dailyLimit)])(await decodeTx(setLimit)),
