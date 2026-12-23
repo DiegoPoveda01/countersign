@@ -73,6 +73,24 @@ export default function Home() {
             </div>
             <Reveal delay={0.1}>
               <SandboxLauncher />
+              <figure className="mt-10">
+                <video
+                  controls
+                  playsInline
+                  preload="none"
+                  poster="/countersign-poster.jpg"
+                  width={1920}
+                  height={1080}
+                  aria-label="Countersign in 85 seconds"
+                  className="h-auto w-full rounded-lg border border-line"
+                >
+                  <source src="/countersign.mp4" type="video/mp4" />
+                  <track kind="captions" src="/countersign.en.vtt" srcLang="en" label="English" />
+                </video>
+                <figcaption className="mt-3 text-sm text-muted">
+                  Or watch a real run: 85 seconds, readable with the sound off.
+                </figcaption>
+              </figure>
             </Reveal>
           </div>
         </section>

@@ -1,0 +1,67 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.500
+I have both keys to this vault. Ed25519: stolen. ML-DSA-65: stolen.
+
+00:00:04.500 --> 00:00:09.500
+With both keys, I send the money to myself. [A real run on the live site, waits cut]
+
+00:00:09.500 --> 00:00:15.000
+Blocked. Both signatures were valid. The contract still said no: my address is not on its list.
+
+00:00:15.000 --> 00:00:18.500
+Countersign. A quantum-safe vault on Stellar for the reserves of exchanges and custodians.
+
+00:00:18.500 --> 00:00:21.633
+Every account's public key is already on the ledger.
+
+00:00:21.633 --> 00:00:24.633
+A quantum computer could turn it into the private key.
+
+00:00:24.633 --> 00:00:28.000
+Quantum-safe signatures fix that. They don't stop a thief who already has the keys.
+
+00:00:28.000 --> 00:00:33.000
+One stolen key opens nothing. Rejected, nothing moved.
+
+00:00:33.000 --> 00:00:36.267
+The second one is ML-DSA-65, built to resist quantum computers.
+
+00:00:36.267 --> 00:00:38.933
+The contract checks both, on chain.
+
+00:00:38.933 --> 00:00:43.000
+Inside, a deposit address for every customer.
+
+00:00:43.000 --> 00:00:47.933
+Both keys, more than the daily limit. Blocked.
+
+00:00:47.933 --> 00:00:52.500
+The custodian pays the approved treasury. Released.
+
+00:00:52.500 --> 00:00:57.033
+Only the Ed25519 key. Blocked.
+
+00:00:57.033 --> 00:01:03.000
+The guardian froze the vault. Both keys again. Blocked.
+
+00:01:03.000 --> 00:01:05.000
+Don't trust the video. Check the ledger.
+
+00:01:05.000 --> 00:01:11.000
+One command, npm run verify, checks each transaction on testnet and tries the theft again. All checks passed. [Real output, shortened]
+
+00:01:11.000 --> 00:01:12.267
+Running on testnet today.
+
+00:01:12.267 --> 00:01:14.467
+Version 1 is on mainnet, holding real XLM and USDC: CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN
+
+00:01:14.467 --> 00:01:19.000
+Version 1 lacks the newer freeze locks, and its guardian and recovery keys are not quantum-safe. Nothing here is audited yet.
+
+00:01:19.000 --> 00:01:21.667
+Steal both keys. You still can't rob it.
+
+00:01:21.667 --> 00:01:25.000
+Try it: countersign-vault.vercel.app. Code: github.com/DiegoPoveda01/countersign
