@@ -2,7 +2,7 @@
 
 **Steal both keys. You still can't rob it.** Quantum-safe custody for exchanges and custodians on Stellar.
 
-Try it: [make a vault on testnet and rob it from your browser](https://countersign-vault.vercel.app/#sandbox), about a minute, no wallet needed. Or run the whole walkthrough: `cd sdk && npm install && npm run demo`.
+Try it: [make a vault on testnet and rob it from your browser](https://countersign-vault.vercel.app/#sandbox), about a minute, no wallet needed. Watch it: [85-second video](https://countersign-vault.vercel.app/countersign.mp4), with its [text](web/public/countersign.en.vtt). Or run the whole walkthrough: `cd sdk && npm install && npm run demo`.
 
 One Soroban vault holds every customer's funds:
 
@@ -167,12 +167,22 @@ npm run cli -- freeze <vault> --ed .keys/g-ed.json --pq .keys/g-pq.json --payer-
 # opening it again: both keys sign, one at a time, then the delay runs
 npm run cli -- prepare-unfreeze <vault> --payer G… --out .keys/open.json   # then sign and submit as above
 
+# changing the policy or the keys: same steps, prepare, then sign twice and submit
+npm run cli -- prepare-limit <vault> --limit 3 --payer G… --out .keys/req.json
+npm run cli -- prepare-allow <vault> <address> --payer G… --out .keys/req.json      # or prepare-disallow
+npm run cli -- prepare-rotate <vault> --keys .keys/new-pub.json --payer G… --out .keys/req.json
+
+# a vault key is lost: the recovery address proposes new keys, anyone installs them after the delay
+npm run cli -- start-recovery <vault> --keys .keys/new-pub.json --ed .keys/r-ed.json --pq .keys/r-pq.json --payer-key .keys/payer.json
+npm run cli -- finish-recovery <vault> --payer-key .keys/payer.json
+npm run cli -- prepare-cancel-recovery <vault> --payer G… --out .keys/req.json      # the current keys say no
+
 npm run cli -- policy <vault>      # limit, today's spending, frozen, guardian, recovery
 npm run cli -- balances <vault>    # per-customer balances from chain events
 npm run cli -- address <vault> 1003
 ```
 
-Amounts are XLM. `--asset C…` on `deploy`, `deposit`, `prepare`, `policy` and `balances` uses another Stellar asset, by its contract.
+Amounts are XLM. `--asset C…` on `deploy`, `deposit`, `prepare`, `prepare-limit`, `policy` and `balances` uses another Stellar asset, by its contract.
 
 `sign` does not trust the file: it recomputes the payload from the authorization entry, shows the amount, destination and expiry it authorizes, and asks before signing (`--yes` skips the question). It also checks the key against the one the vault stores; `submit` refuses a request whose payload changed since `prepare`. The fee payer is any funded account: it pays the fee and cannot move vault funds.
 
@@ -219,7 +229,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 |---|---|
 | [`contracts/vault`](contracts/vault/src/lib.rs) | The Soroban vault: hybrid `__check_auth` with the policy, guardian, timelocked recovery. 20 KB of WASM. |
 | [`contracts/role`](contracts/role/src/lib.rs) | The guardian's and recovery address's account: every action needs its Ed25519 and ML-DSA-65 signatures. 4 KB of WASM, 3 tests. |
-| [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 42 tests: signatures (either key alone, foreign keys, wrong payload), destinations, someone else's funds, daily limit per asset, across transfers and its reset, delays, freeze and the delayed unfreeze, veto, recovery and its cancellation, stolen keys against a freeze, rotation, replacing a hostile guardian or recovery address, no policy change while frozen, storage lifetime, muxed deposits and destinations, constructor limits. |
+| [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 44 tests: withdrawals of a real Stellar asset signed at run time with both keys, signatures (either key alone, foreign keys, wrong payload), destinations, someone else's funds, daily limit per asset, across transfers and its reset, delays, freeze and the delayed unfreeze, veto, recovery and its cancellation, stolen keys against a freeze, rotation, replacing a hostile guardian or recovery address, no policy change while frozen, storage lifetime, muxed deposits and destinations, constructor limits. |
 | [`sdk/`](sdk/src) | `countersign-vault-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, balances per customer. |
 | [`sdk/test`](sdk/test) | SDK tests, including a prepared withdrawal changed in transit (destination, amount, expiry, fee payer) and the review shown before signing. |
 | [`sdk/scripts`](sdk/scripts) | `demo.ts` (the one-command testnet run), `verify.ts` (checks the evidence), `cli.ts` (the CLI), `fixtures.ts` (contract test vectors). |
@@ -232,7 +242,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 Requirements: Rust with the `wasm32v1-none` target, the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30+, Node 22.18+.
 
 ```bash
-cargo test                        # 45 contract tests
+cargo test                        # 47 contract tests
 stellar contract build            # target/wasm32v1-none/release/countersign_{vault,role}.wasm
 
 cd sdk && npm install

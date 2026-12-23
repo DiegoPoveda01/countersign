@@ -16,7 +16,7 @@ npm run verify     # about 10 s: re-reads the recorded run from testnet. Ends wi
 npm test           # a few seconds: 18 tests, 0 fail
 npm run verify -- mainnet   # about a minute: the same for the mainnet run. Read-only; it signs and sends nothing
 npm run demo       # about 100 s: deploys a new vault on testnet and walks through every rule
-cd .. && cargo test   # 45 tests (42 vault, 3 role); the first build compiles soroban-sdk and is slower
+cd .. && cargo test   # 47 tests (44 vault, 3 role); the first build compiles soroban-sdk and is slower
 ```
 
 Each command exits 0 on success and non-zero on failure. What each one needs, if your environment is restricted:
@@ -41,7 +41,7 @@ Things that can look like a failure and are not:
 - `npm install` reports 2 high-severity advisories, both the same one: `axios`, through `@stellar/stellar-sdk`. The only fix npm offers is an older major version of the Stellar SDK, without Protocol 30.
 - Testnet and friendbot are sometimes busy. Run the command again.
 
-Without installing anything: https://countersign-vault.vercel.app/#sandbox deploys a vault on testnet from the browser and lets you try to rob it, in about a minute. It needs a browser with JavaScript; fetching the page gives only its text. `npm run demo` does the same from a terminal, and more.
+Without installing anything: https://countersign-vault.vercel.app/#sandbox deploys a vault on testnet from the browser and lets you try to rob it, in about a minute. It needs a browser with JavaScript; fetching the page gives only its text. `npm run demo` does the same from a terminal, and more. The [85-second video](https://countersign-vault.vercel.app/countersign.mp4) has its text in `web/public/countersign.en.vtt`.
 
 What `verify` proves: the vault on testnet runs the recorded code with the recorded keys and policy; every recorded transaction called that vault with those arguments; and a signature by its real Ed25519 key alone is refused now. What it does not: the refusals recorded in the evidence other than that one, because a refused call never reaches the ledger. `npm run demo` and `cargo test` repeat those.
 
@@ -52,6 +52,7 @@ What `verify` proves: the vault on testnet runs the recorded code with the recor
 | One key alone moves nothing, whichever it is | `__check_auth` in `contracts/vault/src/lib.rs` | `cargo test alone`; `verify` replays a genuine signature by the live vault's Ed25519 key and it is refused |
 | Both signatures are verified on chain, not by the client | `ed25519_verify` and `ml_dsa_65_verify` in `__check_auth` | same as above |
 | Both keys stolen: still only approved destinations, within a daily limit per asset | `check_destination`, `spend` | `cargo test destination`; `cargo test limit`; demo, the steps that start "both keys, but" |
+| A signed withdrawal moves the token and a refused one moves nothing | `__check_auth`, reached from the asset contract's own `transfer` | `cargo test tokens`: nothing is mocked, the entries are signed in the test |
 | Loosening the policy waits; tightening is immediate | `set_limit`, `allow`, `disallow` | `cargo test raising_the_limit`; `cargo test waits` |
 | A freeze holds against both keys | `freeze`, `unfreeze`, `rotate`, `cancel_recovery`, `allow`, `disallow`, `set_limit` | `cargo test stolen_keys_cannot_outrun`; `cargo test frozen_vault`; demo, from "guardian freezes the vault" |
 | The guardian cannot move funds; a hostile guardian or recovery address can be replaced | `freeze`, `veto`, `replace_guardian`, `replace_recovery` | `cargo test guardian`; `cargo test hostile`; demo, the last two steps |
