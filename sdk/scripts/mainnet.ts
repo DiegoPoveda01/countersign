@@ -216,6 +216,8 @@ async function once<T>(name: string, fn: () => Promise<T>): Promise<T> {
     writeFileSync(runFile, JSON.stringify({ ...run, [name]: { started: true } }, null, 2));
     run[name] = { result: await fn() };
     writeFileSync(runFile, JSON.stringify(run, null, 2));
+    // Public RPC is several nodes; one may still lack what another just confirmed.
+    await new Promise((r) => setTimeout(r, 30_000));
   }
   return run[name].result;
 }

@@ -23,6 +23,13 @@ import type { HybridSignature, Signer } from "./signer.ts";
 import { fromHex, toHex } from "./keys.ts";
 import { toMovement, type Movement } from "./ledger.ts";
 
+// Stroops offered to get into a ledger, on top of the resource fee. The network
+// charges what the ledger needs, usually far less; the minimum (100) is left out
+// whenever mainnet is busy.
+const MAX_INCLUSION_FEE = "10000";
+// How long a transaction stays valid.
+const TX_SECONDS = 120;
+
 export interface VaultOptions {
   contractId: string;
   rpcUrl?: string;
@@ -489,9 +496,9 @@ export class Vault {
   ) {
     const source = await this.server.getAccount(feePayer);
     const args = call.args.map((a) => xdr.ScVal.fromXDR(a, "base64"));
-    return new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: this.networkPassphrase })
+    return new TransactionBuilder(source, { fee: MAX_INCLUSION_FEE, networkPassphrase: this.networkPassphrase })
       .addOperation(Operation.invokeContractFunction({ contract: call.contract, function: call.method, args, auth }))
-      .setTimeout(120)
+      .setTimeout(TX_SECONDS)
       .build();
   }
 
@@ -512,9 +519,9 @@ export class Vault {
   /** Simulates, signs as `account` (the tx source) and submits one operation. */
   private async sendAs(account: Keypair, op: xdr.Operation) {
     const source = await this.server.getAccount(account.publicKey());
-    const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: this.networkPassphrase })
+    const tx = new TransactionBuilder(source, { fee: MAX_INCLUSION_FEE, networkPassphrase: this.networkPassphrase })
       .addOperation(op)
-      .setTimeout(120)
+      .setTimeout(TX_SECONDS)
       .build();
     const sim = await this.server.simulateTransaction(tx);
     if (rpc.Api.isSimulationError(sim)) throw new SimulationFailed(sim.error, sim.events);
@@ -532,7 +539,8 @@ export class Vault {
   async submit(tx: Transaction): Promise<string> {
     const sent = await this.server.sendTransaction(tx);
     if (sent.status === "ERROR") throw new Error(`rejected by RPC: ${sent.errorResult?.toXDR("base64")}`);
-    const done = await this.server.pollTransaction(sent.hash, { attempts: 30 });
+    // One look a second until the transaction can no longer be included, so NOT_FOUND means it never will be.
+    const done = await this.server.pollTransaction(sent.hash, { attempts: TX_SECONDS + 10 });
     if (done.status !== "SUCCESS") throw new Error(`transaction ${sent.hash} ended ${done.status}`);
     return sent.hash;
   }
