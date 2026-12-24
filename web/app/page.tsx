@@ -50,7 +50,7 @@ export default function Home() {
             <a href="https://github.com/DiegoPoveda01/countersign" target="_blank" rel="noreferrer" className="py-1 text-sm text-muted">
               GitHub
             </a>
-            <span className="hidden rounded-md border border-[#1F3A2C] px-2 py-1 font-mono text-xs text-green sm:inline">testnet, v1 on mainnet</span>
+            <span className="hidden rounded-md border border-[#1F3A2C] px-2 py-1 font-mono text-xs text-green sm:inline">testnet and mainnet</span>
           </div>
         </div>
       </header>
@@ -298,13 +298,14 @@ export default function Home() {
             </p>
             <div className="mt-20 grid gap-10 [&>*]:min-w-0 lg:grid-cols-[1fr_1.6fr]">
               <div>
-                <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-text">Version 1 on mainnet, with real XLM and USDC.</h3>
+                <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-text">The same contract on mainnet, with real XLM and USDC.</h3>
                 <p className="mt-4 max-w-[420px] text-[15px] leading-relaxed text-muted">
-                  The first version of the contract, before the freeze locks and the hybrid guardian, in a smaller run. Each refusal is set up so the token transfer itself would succeed:
-                  the destination exists and the vault holds enough. Only the policy says no.
+                  Byte for byte the code on testnet, with a guardian and a recovery address that need both keys too.
+                  Each refusal is set up so the token transfer itself would succeed: the destination exists and the
+                  vault holds enough. Only the vault says no.
                 </p>
                 <p className="mt-4 max-w-[420px] font-mono text-xs leading-relaxed text-faint">
-                  Fees paid: WASM upload {MAINNET.costs.upload} XLM (once), deploy {MAINNET.costs.deploy} XLM, a hybrid
+                  Fees paid: code upload {MAINNET.costs.upload} XLM (once), deploy {MAINNET.costs.deploy} XLM, a hybrid
                   withdrawal {MAINNET.costs.withdrawal} XLM.
                 </p>
               </div>
@@ -336,6 +337,21 @@ export default function Home() {
                   <a href={mainnetContract(MAINNET.vault)} target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
                     {MAINNET.vault}
                   </a>
+                </p>
+                <p className="mt-3 font-mono text-xs leading-relaxed text-faint">
+                  An earlier version runs in the{" "}
+                  <a href={mainnetContract(MAINNET.v1.vault)} target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
+                    first mainnet vault
+                  </a>
+                  . There a 24 h delay ran to its end: a USDC limit{" "}
+                  <a href={mainnetTx(MAINNET.v1.asked)} target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
+                    asked for on 22 December
+                  </a>{" "}
+                  let 0.5 USDC{" "}
+                  <a href={mainnetTx(MAINNET.v1.released)} target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
+                    out on the 23rd
+                  </a>
+                  .
                 </p>
               </div>
             </div>
@@ -418,7 +434,7 @@ export default function Home() {
               </div>
               <p className="mt-4 max-w-[760px] font-mono text-xs leading-relaxed text-faint">
                 Countersign figures are fees charged on mainnet: {MAINNET.costs.withdrawal} XLM a withdrawal, a{" "}
-                {MAINNET.costs.deploy} XLM deploy, and a {MAINNET.costs.upload} XLM code upload paid once per network.
+                {MAINNET.costs.deploy} XLM deploy with its guardian and recovery accounts, and a {MAINNET.costs.upload} XLM code upload paid once per network.
                 Refused withdrawals fail in simulation and cost nothing. The account that pays the fee still signs with
                 Ed25519; it can pay fees but never move the vault&apos;s funds.
               </p>
@@ -465,7 +481,7 @@ export default function Home() {
         <div className={`${wrap} flex flex-wrap justify-between gap-x-8 gap-y-4 py-7 font-mono text-xs text-faint`}>
           <span>Countersign, built for Stellar Hacks: Full Orbit (2026). MIT licence.</span>
           <span>Runs on Soroban, Protocol 30 (CAP‑84, CAP‑87).</span>
-          <span>Testnet, and a small version 1 vault on mainnet. Not audited.</span>
+          <span>Testnet, and a small vault on mainnet. Not audited.</span>
         </div>
       </footer>
     </>
@@ -479,7 +495,7 @@ const COMPARE = [
   ["One stolen key", "yes, both keys needed", "yes, below the threshold", "yes, one share", "no, funds move", "yes, below the threshold"],
   ["Allowlist, daily limit, 24 h delay", "yes, in the contract", "no, thresholds only", "off chain, set by the vendor", "no", "no, thresholds only"],
   ["A deposit address per customer", "yes, W… addresses (CAP-84)", "yes, M… addresses", "yes, M… addresses", "only if it uses CAP-84", "yes, M… addresses"],
-  ["Available", "testnet today, version 1 on mainnet, not audited", "today", "today", "a contract like this one", "planned, Q1 2027"],
+  ["Available", "testnet, small amounts on mainnet, not audited", "today", "today", "a contract like this one", "planned, Q1 2027"],
   ["Fee per withdrawal", `${MAINNET.costs.withdrawal} XLM`, "0.00001 XLM", "0.00001 XLM plus the vendor", "a contract like this one", "to be announced"],
 ] as const;
 

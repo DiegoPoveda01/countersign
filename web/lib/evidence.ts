@@ -84,26 +84,35 @@ export const STATE_KEYS = run.web.stateKeys;
 // The vault address as an event topic (base64 ScVal XDR).
 export const VAULT_TOPIC = run.web.vaultTopic;
 
-// Mainnet runs of 19 and 22 Dec 2026, copied from evidence/mainnet.json.
+// Mainnet run of 24 Dec 2026, copied from evidence/mainnet.json.
 // Small amounts; the treasury is the fee payer's own account.
 export const MAINNET = {
-  vault: "CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN",
+  vault: "CDLQ7G44CU7D63L6HH3RZFYWDAYFYOAUBZBIZBMCPMBZGKSV34MDFVXY",
+  // The first mainnet vault (evidence/mainnet-v1.json): a limit asked for on
+  // 22 Dec, and the withdrawal it allowed once the 24 h delay ended.
+  v1: {
+    vault: "CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN",
+    asked: "989f6431918448bf6cd83b5db6f717d2c9c525520276d4c1640dddc4e651da45",
+    released: "22ce58f92445aea844d403af186ccd7b2b4fe23d711c6bf843357ff8980c3347",
+  },
   rows: [
-    { what: "Deploy, 2 XLM a day, treasury only", result: "live", tone: "accent", hash: "b86223c43e26d516e9abf82651b31476d917aaa2545d0f781f2709c42557c530" },
-    { what: "Deposit, customer 1001", amount: "1 XLM", result: "credited by to_muxed_id", tone: "accent", hash: "5c5e69b1048c9be802e73da726577eaa78f1b6df16e929b9cf6d60848a512156" },
-    { what: "Deposit, customer 1002", amount: "0.5 XLM", result: "credited by to_muxed_id", tone: "accent", hash: "4ae455dd13f2b604a30baa42e4e2c7ca9666f25a8adf3a0fde81fc37d27f00b0" },
-    { what: "Deposit, customer 1003", amount: "1 XLM", result: "credited by to_muxed_id", tone: "accent", hash: "44e80e813f07c221fab6eb009dd90e9f72a80dc2afeced7f27090cdcb7cd5794" },
+    { what: "Deploy, 2 XLM and 1 USDC a day, treasury only", result: "live", tone: "accent", hash: "01e79f9c711d05118e614c8e3e3c3446e46116981d60d60434effe59f751b9ef" },
+    { what: "Deposit, customer 1001", amount: "1 XLM", result: "credited by to_muxed_id", tone: "accent", hash: "4bd741228a47995d9aacb219df4b1e1ef326741165f029e5d6ebeb3a4caa0eb9" },
+    { what: "Deposit, customer 1002", amount: "0.5 XLM", result: "credited by to_muxed_id", tone: "accent", hash: "8231392fb5cbaeb581733d87343fa1fa52f5410be96c4e16f486b06c176dc2f8" },
+    { what: "Deposit, customer 1003", amount: "1 XLM", result: "credited by to_muxed_id", tone: "accent", hash: "a56e65a64e927fa47f17bc2599b3b726e365d1786fda1b779ca8860d43c0b6f9" },
     { what: "Withdrawal, Ed25519 only", amount: "0.5 XLM", result: "rejected, InvalidAction", tone: "red" },
-    { what: "Withdrawal, both keys", amount: "0.5 XLM", result: "released", tone: "green", hash: "34e022e05fef2ff2fbd940b805b1eb6384b3630b77d79d5b067855cb23527990" },
-    { what: "Withdrawal, both keys", amount: "0.9 XLM", result: "released", tone: "green", hash: "59f2ede926e3550a8f81ab3c27d21720d15810eda334d320d59cb27a11690ce3" },
-    { what: "Both keys, existing account not on the list", amount: "0.5 XLM", result: "rejected, DestinationNotAllowed", tone: "red" },
-    { what: "Both keys, 1 XLM more the same day", amount: "1 XLM", result: "rejected, OverDailyLimit", tone: "red" },
-    { what: "Both keys set a USDC limit of 1 a day", result: "pending 24 h", tone: "accent", hash: "989f6431918448bf6cd83b5db6f717d2c9c525520276d4c1640dddc4e651da45" },
-    { what: "Deposit, customer 1001", amount: "1 USDC", result: "credited by to_muxed_id", tone: "accent", hash: "af7c0eb36dc9f921bcb3513dfe5e0914ed957b493b76447f3352970f9e333016" },
-    { what: "Both keys, while that limit was pending", amount: "0.5 USDC", result: "rejected, OverDailyLimit", tone: "red" },
+    { what: "Withdrawal, both keys", amount: "0.5 XLM", result: "released", tone: "green", hash: "564ec6e05d60a8f0cbb94910327cfcee5107eb28bff8d0c2f7f5fd6c2574f6b2" },
+    { what: "Both keys, existing account not on the list", result: "rejected, DestinationNotAllowed", tone: "red" },
+    { what: "Both keys, over the daily limit", result: "rejected, OverDailyLimit", tone: "red" },
+    { what: "Deposit, customer 1001", amount: "0.5 USDC", result: "credited by to_muxed_id", tone: "accent", hash: "4f6e0290cce9904016ff6dbdde9405c9c08adf1579521599808fc8f5d684418d" },
+    { what: "Withdrawal, both keys", amount: "0.25 USDC", result: "released", tone: "green", hash: "62997448ebf7b7275793b57a669089ef860f6b8c89a9b9fed247fb5ff460cfc3" },
+    { what: "Guardian freezes the vault", result: "frozen", tone: "accent", hash: "e0ee47fc62d92db19bbdcb50302555f0b3a45ab99bef7d80ec30224d87d9876d" },
+    { what: "Both keys, vault frozen", result: "rejected, Frozen", tone: "red" },
+    { what: "Both keys ask to unfreeze", result: "open 24 h later", tone: "accent", hash: "ba1b23c6f8c46ade6f407556497bf991ce79a4d977eaf2562d19466d8cca3ab0" },
   ],
-  // Fees actually charged, in XLM.
-  costs: { upload: "17.79", deploy: "0.46", withdrawal: "0.002 to 0.035" },
+  // Fees actually charged, in XLM: both WASMs; the vault with its guardian and
+  // recovery accounts; a withdrawal (0.002 is from the first vault).
+  costs: { upload: "25.04", deploy: "1.22", withdrawal: "0.002 to 0.035" },
 } as const;
 export const mainnetTx = (hash: string) => `https://stellar.expert/explorer/public/tx/${hash}`;
 export const mainnetContract = (id: string) => `https://stellar.expert/explorer/public/contract/${id}`;
