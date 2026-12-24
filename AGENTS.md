@@ -35,7 +35,6 @@ Things that can look like a failure and are not:
 
 - `npm run demo` prints refused withdrawals. They are the point: each refusal names the rule that stopped it. The run fails only if it exits non-zero.
 - `npm run demo` overwrites `evidence/testnet.json`, so `verify` then checks your vault. `git restore evidence/testnet.json` brings back the recorded one.
-- `npm run verify -- mainnet` skips the 0.5 USDC withdrawal until it is on the ledger: it was signed ahead and is valid from 2026-12-23 22:35 UTC.
 - `npm run verify` may print `skip`: public RPC keeps events for about 7 days, and the recorded Ed25519 signature expires. A skip is not counted as a pass; the last line says how many there were.
 - The testnet vault may read as frozen. The demo ends with an unfreeze that waits 24 h.
 - `npm install` reports 2 high-severity advisories, both the same one: `axios`, through `@stellar/stellar-sdk`. The only fix npm offers is an older major version of the Stellar SDK, without Protocol 30.
@@ -61,9 +60,9 @@ What `verify` proves: the vault on testnet runs the recorded code with the recor
 | A deposit address per customer, with no account per customer | `sdk/src/muxed.ts`, `sdk/src/ledger.ts` | `verify` rebuilds the balances from chain events |
 | A withdrawal request changed between the two signers is caught | `sdk/src/review.ts` | `sdk/test/tamper.test.ts` |
 | The WASM on testnet is built from this repository | `wasm-matches-testnet` in `.github/workflows/ci.yml` | that job rebuilds it on every push and compares it with the hash in the evidence; `verify` compares that hash with the one on chain. A Windows build gives a different hash |
-| It has run on mainnet with real XLM and USDC | `evidence/mainnet.json` | `npm run verify -- mainnet`; the transactions in the README's Mainnet section |
+| It has run on mainnet with real XLM and USDC | `evidence/mainnet.json` | `npm run verify -- mainnet` (the same WASM as testnet); the transactions in the README's Mainnet section |
 
-What is not done or not covered is stated, not hidden: the README's "What is real and what is not" and "Limits", and "Not covered" in `THREAT_MODEL.md`. The main ones: no audit; the mainnet vault runs the first contract version, without the freeze locks and with plain Ed25519 guardian and recovery; the signature schemes are fixed and there is no upgrade; senders need a wallet that accepts `W…` addresses; keys are JSON files, not HSMs; the SDK is not on npm.
+What is not done or not covered is stated, not hidden: the README's "What is real and what is not" and "Limits", and "Not covered" in `THREAT_MODEL.md`. The main ones: no audit; the mainnet vault holds small amounts and one person holds all its keys; the signature schemes are fixed and there is no upgrade; senders need a wallet that accepts `W…` addresses; keys are JSON files, not HSMs; the SDK is not on npm.
 
 ## Layout
 
@@ -76,8 +75,8 @@ What is not done or not covered is stated, not hidden: the README's "What is rea
 | `web/` | Next.js 16 site. No backend: it reads testnet from the browser and imports the SDK from `../sdk` |
 | `evidence/testnet.json` | Written by the demo; read by `verify` and by the site |
 | `evidence/delays.json` | Written by `npm run demo:delays`; read by `verify` |
-| `evidence/mainnet.json` | The mainnet run |
-| `.github/workflows/` | `ci.yml`; `refresh-testnet.yml` repeats the demo on 27 December so its events stay readable; `mainnet-usdc-withdrawal.yml` submits one pre-signed withdrawal |
+| `evidence/mainnet.json` | The mainnet run; `mainnet-v1.json` is the first mainnet vault, an earlier contract version |
+| `.github/workflows/` | `ci.yml`; `refresh-testnet.yml` repeats the demo on 27 December so its events stay readable |
 
 ## Commands
 
@@ -89,7 +88,7 @@ Run from the repository root.
 | Contract lint | `cargo fmt --all --check && cargo clippy --all-targets -- -D warnings` | rustfmt, clippy |
 | Contract WASM | `stellar contract build` | `wasm32v1-none` target, Stellar CLI 30+ |
 | SDK tests and types | `cd sdk && npm install && npm test && npm run typecheck` | Node 22.18+ |
-| Demo, evidence check | `cd sdk && npm run demo`, `npm run verify`, `npm run verify -- mainnet` | network |
+| Demo, evidence check | `cd sdk && npm run demo`, `npm run verify`, `npm run verify -- mainnet`, `npm run verify -- mainnet-v1` | network |
 | CLI | `cd sdk && npm run cli` prints the usage; the README has a full walkthrough | network |
 | Site | `npm ci --prefix sdk && cd web && npm ci && npm run dev` | Node 22.18+ |
 | Site checks | `cd web && npx eslint . && npm run build && npx tsc --noEmit` | build before `tsc`: it generates route types |
@@ -98,7 +97,7 @@ Node runs the `.ts` files directly; the SDK has no build step. The only environm
 
 ## Rules for changes
 
-- **Never run `npm run mainnet`, or send any mainnet transaction, without the owner's go-ahead.** It spends real XLM (about 20). Everything else here is testnet or offline.
+- **Never run `npm run mainnet`, or send any mainnet transaction, without the owner's go-ahead.** It spends real XLM (about 28). Everything else here is testnet or offline.
 - Never commit `.keys/` or `sdk/.keys/`, or print what is in them.
 - Before a commit, run what CI runs for the part you touched (table above). A change to a rule in the contract needs a test that fails without it.
 - `VaultError` in `contracts/vault/src/lib.rs` and `VAULT_ERRORS` in `sdk/src/vault.ts` list the same errors. Change both.

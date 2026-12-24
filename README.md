@@ -20,7 +20,7 @@ Built for Stellar Hacks: Full Orbit (2026). **Testnet and a small mainnet deploy
 
 **Where it sits.** It is the reserve, not the hot wallet. Customers deposit straight into the vault; the vault refills the hot wallet that pays them out, up to a daily limit. A new destination waits 24 hours, so the vault does not pay arbitrary customer addresses on demand, on purpose: what a stolen hot wallet can lose is what was refilled.
 
-**How a custodian adopts it.** A pilot runs next to the existing hot wallet: one vault, that hot wallet as the only destination, a small daily limit. The Ed25519 key stays wherever the custodian keeps keys today; the ML-DSA-65 key lives in a second signing service run by other people, and the CLI's `prepare` / `sign` / `submit` is that handoff. Any Stellar asset works through its asset contract, USDC included, with its own daily limit. Customers get a `W…` deposit address instead of an address and a memo, and the indexer credits them from `to_muxed_id`; the sending wallet has to support `W…` addresses, which are as new as Protocol 30 (see [Limits](#limits)). The custodian pays the fees: about 18 XLM once to upload and deploy, then 0.002 to 0.035 XLM a withdrawal (the two charged on mainnet).
+**How a custodian adopts it.** A pilot runs next to the existing hot wallet: one vault, that hot wallet as the only destination, a small daily limit. The Ed25519 key stays wherever the custodian keeps keys today; the ML-DSA-65 key lives in a second signing service run by other people, and the CLI's `prepare` / `sign` / `submit` is that handoff. Any Stellar asset works through its asset contract, USDC included, with its own daily limit. Customers get a `W…` deposit address instead of an address and a memo, and the indexer credits them from `to_muxed_id`; the sending wallet has to support `W…` addresses, which are as new as Protocol 30 (see [Limits](#limits)). The custodian pays the fees: about 1.2 XLM once to deploy a vault with its guardian and recovery accounts (the code is already uploaded), then 0.002 to 0.035 XLM a withdrawal, as charged on mainnet.
 
 **Why now.** Protocol 30 added on-chain ML-DSA-65 verification (CAP-87) and muxed contract addresses (CAP-84). Before it, a post-quantum vault with per-customer deposit addresses could not be built on Stellar. NIST standardised ML-DSA in 2024, and [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) (October 2026) marks quantum-vulnerable signatures such as EdDSA deprecated after 2030 and disallowed after 2035. The move has started: Fireblocks is [migrating its platform and wallet signing](https://www.fireblocks.com/blog/post-quantum-readiness-roadmap) in phases through the end of 2027.
 
@@ -52,7 +52,8 @@ No keys needed. This re-reads the vault, its code, its policy and every recorded
 
 ```bash
 cd sdk && npm install && npm run verify
-npm run verify -- mainnet   # the same for the mainnet run below; read-only
+npm run verify -- mainnet      # the same for the mainnet run below; read-only
+npm run verify -- mainnet-v1   # and for the first mainnet vault
 ```
 
 ```
@@ -118,37 +119,37 @@ Cost of the second key: the signed withdrawal is 4,692 bytes (the ML-DSA-65 sign
 
 ## Mainnet
 
-The first version of the contract runs on Stellar mainnet with real XLM. It predates the delayed unfreeze and the freeze locks above (there, both keys can still unfreeze, rotate and cancel a recovery at once), and its guardian and recovery are plain Ed25519 accounts; redeploying costs another WASM upload. Vault [`CCB4KVYO…TKTN`](https://stellar.expert/explorer/public/contract/CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN), whose XLM run is recorded in [`evidence/mainnet.json`](evidence/mainnet.json) by `npm run mainnet` (`sdk/scripts/mainnet.ts`). Amounts are small and the treasury is the fee payer's own account. Each refusal is set up so the token transfer itself would succeed, so only the policy says no.
+The same contract, byte for byte, runs on Stellar mainnet with real XLM and USDC: vault [`CDLQ7G44…FVXY`](https://stellar.expert/explorer/public/contract/CDLQ7G44CU7D63L6HH3RZFYWDAYFYOAUBZBIZBMCPMBZGKSV34MDFVXY), deployed on 24 December 2026 with a [guardian](https://stellar.expert/explorer/public/contract/CB6ZQ3THK7FSFR5JXBOT2KCUUC4TUGOFEIAYMTXYMNZHOSKILI4VEYWR) and a [recovery address](https://stellar.expert/explorer/public/contract/CAAC3QJI7CJERSICONELQ7QL2QRQJSLWKI36RYXU4M3IS4B62D25DVIV) that each need both signatures. `npm run mainnet` (`sdk/scripts/mainnet.ts`) recorded the run in [`evidence/mainnet.json`](evidence/mainnet.json). Amounts are small and the treasury is the fee payer's own account. Each refusal is set up so the token transfer itself would succeed, so only the vault says no.
 
 | What | Result | Transaction |
 |---|---|---|
-| Deploy (WASM `d9064629…`, 2 XLM a day, treasury only) | live | [`b86223c4…c530`](https://stellar.expert/explorer/public/tx/b86223c43e26d516e9abf82651b31476d917aaa2545d0f781f2709c42557c530) |
-| Deposit, customer 1001, 1 XLM | credited by `to_muxed_id` | [`5c5e69b1…2156`](https://stellar.expert/explorer/public/tx/5c5e69b1048c9be802e73da726577eaa78f1b6df16e929b9cf6d60848a512156) |
-| Deposit, customer 1002, 0.5 XLM | credited by `to_muxed_id` | [`4ae455dd…00b0`](https://stellar.expert/explorer/public/tx/4ae455dd13f2b604a30baa42e4e2c7ca9666f25a8adf3a0fde81fc37d27f00b0) |
-| Deposit, customer 1003, 1 XLM | credited by `to_muxed_id` | [`44e80e81…5794`](https://stellar.expert/explorer/public/tx/44e80e813f07c221fab6eb009dd90e9f72a80dc2afeced7f27090cdcb7cd5794) |
+| Deploy (WASM `d43e73e9…`, 2 XLM and 1 USDC a day, treasury only) | live | [`01e79f9c…b9ef`](https://stellar.expert/explorer/public/tx/01e79f9c711d05118e614c8e3e3c3446e46116981d60d60434effe59f751b9ef) |
+| Deposit, customer 1001, 1 XLM | credited by `to_muxed_id` | [`4bd74122…0eb9`](https://stellar.expert/explorer/public/tx/4bd741228a47995d9aacb219df4b1e1ef326741165f029e5d6ebeb3a4caa0eb9) |
+| Deposit, customer 1002, 0.5 XLM | credited by `to_muxed_id` | [`8231392f…c2f8`](https://stellar.expert/explorer/public/tx/8231392fb5cbaeb581733d87343fa1fa52f5410be96c4e16f486b06c176dc2f8) |
+| Deposit, customer 1003, 1 XLM | credited by `to_muxed_id` | [`a56e65a6…b6f9`](https://stellar.expert/explorer/public/tx/a56e65a64e927fa47f17bc2599b3b726e365d1786fda1b779ca8860d43c0b6f9) |
 | Withdrawal, Ed25519 only | refused, `Error(Auth, InvalidAction)` | simulation |
-| Withdrawal, both keys, 0.5 XLM to the treasury | released | [`34e022e0…7990`](https://stellar.expert/explorer/public/tx/34e022e05fef2ff2fbd940b805b1eb6384b3630b77d79d5b067855cb23527990) |
-| Withdrawal, both keys, 0.9 XLM to the treasury | released (1.4 of 2 XLM used) | [`59f2ede9…0ce3`](https://stellar.expert/explorer/public/tx/59f2ede926e3550a8f81ab3c27d21720d15810eda334d320d59cb27a11690ce3) |
+| Withdrawal, both keys, 0.5 XLM to the treasury | released | [`564ec6e0…f6b2`](https://stellar.expert/explorer/public/tx/564ec6e05d60a8f0cbb94910327cfcee5107eb28bff8d0c2f7f5fd6c2574f6b2) |
 | Both keys, to an existing account not on the list | refused, `DestinationNotAllowed` | simulation |
-| Both keys, 1 XLM more the same day | refused, `OverDailyLimit` | simulation |
-| Both keys set a USDC limit of 1 a day | pending 24 h, until 2026-12-23 22:34 UTC | [`989f6431…da45`](https://stellar.expert/explorer/public/tx/989f6431918448bf6cd83b5db6f717d2c9c525520276d4c1640dddc4e651da45) |
-| Deposit, customer 1001, 1 USDC (Circle's) | credited by `to_muxed_id` | [`af7c0eb3…3016`](https://stellar.expert/explorer/public/tx/af7c0eb36dc9f921bcb3513dfe5e0914ed957b493b76447f3352970f9e333016) |
-| Both keys, 0.5 USDC while that limit was pending | refused, `OverDailyLimit` | simulation |
-| Withdrawal, both keys, 0.5 USDC to the treasury | signed on 22 December, not valid before 2026-12-23 22:35 UTC | [`22ce58f9…3347`](https://stellar.expert/explorer/public/tx/22ce58f92445aea844d403af186ccd7b2b4fe23d711c6bf843357ff8980c3347) |
-
-That last withdrawal was signed a day before the vault's own policy allowed it. The [signed transaction](evidence/mainnet-usdc-withdrawal.xdr) is public and can only do that one transfer, and a [scheduled workflow](.github/workflows/mainnet-usdc-withdrawal.yml) with no keys submits it once the delay ends. Its link resolves once it is on the ledger.
+| Both keys, over the daily limit | refused, `OverDailyLimit` | simulation |
+| Deposit, customer 1001, 0.5 USDC (Circle's) | credited by `to_muxed_id` | [`4f6e0290…418d`](https://stellar.expert/explorer/public/tx/4f6e0290cce9904016ff6dbdde9405c9c08adf1579521599808fc8f5d684418d) |
+| Withdrawal, both keys, 0.25 USDC to the treasury | released | [`62997448…cfc3`](https://stellar.expert/explorer/public/tx/62997448ebf7b7275793b57a669089ef860f6b8c89a9b9fed247fb5ff460cfc3) |
+| Guardian freezes the vault | frozen | [`e0ee47fc…876d`](https://stellar.expert/explorer/public/tx/e0ee47fc62d92db19bbdcb50302555f0b3a45ab99bef7d80ec30224d87d9876d) |
+| Both keys, vault frozen | refused, `Frozen` | simulation |
+| Both keys ask to unfreeze | open 24 h later, on 2026-12-25 03:09 UTC | [`ba1b23c6…3ab0`](https://stellar.expert/explorer/public/tx/ba1b23c6f8c46ade6f407556497bf991ce79a4d977eaf2562d19466d8cca3ab0) |
 
 What it cost, in fees actually charged on mainnet:
 
 | Step | XLM | How often |
 |---|---|---|
-| Upload the WASM (16 KB) | 17.79 | once per network; every later vault reuses it |
-| Deploy a vault | 0.46 | once per custodian |
+| Upload both WASMs (vault 20.82, role account 4.23) | 25.04 | once per network; already paid, every later vault reuses them |
+| Deploy a vault (0.50) with its guardian and recovery accounts (0.36 each) | 1.22 | once per custodian |
 | Deposit | under 0.04 | per deposit, paid by the sender |
-| Hybrid withdrawal (4,688 bytes, 4.8M CPU instructions) | 0.035 and 0.002 (the two above) | per withdrawal |
+| Hybrid withdrawal (4,692 bytes, 4.8M CPU instructions) | 0.035 | per withdrawal |
 | Refused withdrawal | 0 | refused in simulation, never submitted |
 
-The whole run cost the treasury 20.42 XLM: those fees plus 1.1 XLM still in the vault and 1 XLM in the guardian's account. A deposit address costs nothing: it is computed, not created.
+The whole run cost the treasury 28.43 XLM: those fees plus 2 XLM still in the vault. A deposit address costs nothing: it is computed, not created.
+
+**The first mainnet vault.** [`CCB4KVYO…TKTN`](https://stellar.expert/explorer/public/contract/CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN), from 19 December, runs an earlier version without the freeze locks and with plain Ed25519 guardian and recovery accounts. It is kept because a full 24 h delay ran out there on mainnet: a USDC limit was [asked for](https://stellar.expert/explorer/public/tx/989f6431918448bf6cd83b5db6f717d2c9c525520276d4c1640dddc4e651da45) on 22 December, a 0.5 USDC withdrawal was refused (`OverDailyLimit`, simulation) while it waited, and the same withdrawal was [released](https://stellar.expert/explorer/public/tx/22ce58f92445aea844d403af186ccd7b2b4fe23d711c6bf843357ff8980c3347) on 23 December, after the delay. Its two XLM withdrawals cost 0.035 and 0.002 XLM. `npm run verify -- mainnet-v1` checks it against [`evidence/mainnet-v1.json`](evidence/mainnet-v1.json).
 
 ## Two keys, two machines: the CLI
 
@@ -267,7 +268,7 @@ CI runs on every push: `cargo fmt --check`, `clippy -D warnings`, contract tests
 
 ## What is real and what is not
 
-**Real, on testnet:** the contract and every check it makes, both signature verifications, the policy, guardian and recovery, deposits to muxed addresses, every transaction in the table above, the balances and policy the website reads live.
+**Real, on testnet and in smaller amounts on mainnet:** the contract and every check it makes, both signature verifications, the policy, guardian and recovery, deposits to muxed addresses, every transaction in the tables above, the balances and policy the website reads live.
 
 **Simplified for the demo:**
 
@@ -279,7 +280,7 @@ CI runs on every push: `cargo fmt --check`, `clippy -D warnings`, contract tests
 
 - **Sending to a `W…` address.** The sender's wallet must accept it. Stellar's [guide](https://developers.stellar.org/docs/build/guides/transactions/send-and-receive-c-accounts) asks apps that accept `C…` to accept `W…` too, but software from before Protocol 30 rejects it. Until a customer's wallet is updated, a custodian can receive at an ordinary `M…` address and sweep into the vault.
 - **The scheme is fixed.** The vault verifies Ed25519 and ML-DSA-65 and has no upgrade function. Stellar recommends at least ML-DSA-65, with the option to move to ML-DSA-87, and may retire Ed25519 later. Either change means a new vault: approve its address on the old one, wait out the delay and move the funds within the daily limit.
-- Not audited. The mainnet vault holds about 1 XLM and up to 1 USDC for evidence only; do not send funds to it. See [THREAT_MODEL.md](THREAT_MODEL.md) for what the design does not cover.
+- Not audited. The mainnet vaults hold a few XLM and under 1 USDC, for evidence only; do not send funds to them. See [THREAT_MODEL.md](THREAT_MODEL.md) for what the design does not cover.
 - Withdrawals are not tagged with a customer, so they count against the vault as a whole. Assigning them to a customer is the custodian's own bookkeeping.
 - Balances are rebuilt from public RPC events, which expire after about 7 days. After that the site shows the recorded run and `verify` skips that check; a production custodian would run its own indexer or archive RPC.
 - Contract errors from `__check_auth` reach clients as `Error(Auth, InvalidAction)`; the SDK names the cause from the simulation's diagnostic events, which public RPC returns.
