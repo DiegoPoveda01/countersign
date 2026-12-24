@@ -1,0 +1,117 @@
+{
+  "network": "mainnet",
+  "generatedAt": "2026-12-24T03:10:19.151Z",
+  "vault": "CDLQ7G44CU7D63L6HH3RZFYWDAYFYOAUBZBIZBMCPMBZGKSV34MDFVXY",
+  "deployLedger": 66157987,
+  "wasmHash": "d43e73e9b8d93e429e2dc78cd02ae2ed836ea2c07b0009bc74fbca1c453a5432",
+  "roleWasmHash": "8b3c8357d706687e5338ecbb4584668b12f5d0ef916aae63385438652af7fe20",
+  "signers": {
+    "ed25519": "f5fbd061a7d080f6209cd9c0d9148f260cff94705f8a2e3d8e3bf6f65c2316a2",
+    "mlDsa65Sha256": "237ce679f3973cb5ded5416efd6a17c26ff201b0adc917c1f453c1f61db78739"
+  },
+  "policy": {
+    "asset": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+    "dailyLimit": "20000000",
+    "delaySeconds": 86400,
+    "treasury": "GCAG7CGCXSPAT5LYCPUVTRP5YM6GVOZFEQ2E3CTECU3XTXVAOR4XFNKT",
+    "guardian": "CB6ZQ3THK7FSFR5JXBOT2KCUUC4TUGOFEIAYMTXYMNZHOSKILI4VEYWR",
+    "recovery": "CAAC3QJI7CJERSICONELQ7QL2QRQJSLWKI36RYXU4M3IS4B62D25DVIV"
+  },
+  "deposits": [
+    {
+      "customerId": "1001",
+      "address": "WDLQ7G44CU7D63L6HH3RZFYWDAYFYOAUBZBIZBMCPMBZGKSV34MDEAAAAAAAAAAD5HTR6",
+      "amount": "10000000",
+      "hash": "4bd741228a47995d9aacb219df4b1e1ef326741165f029e5d6ebeb3a4caa0eb9"
+    },
+    {
+      "customerId": "1002",
+      "address": "WDLQ7G44CU7D63L6HH3RZFYWDAYFYOAUBZBIZBMCPMBZGKSV34MDEAAAAAAAAAAD5KCC6",
+      "amount": "5000000",
+      "hash": "8231392fb5cbaeb581733d87343fa1fa52f5410be96c4e16f486b06c176dc2f8"
+    },
+    {
+      "customerId": "1003",
+      "address": "WDLQ7G44CU7D63L6HH3RZFYWDAYFYOAUBZBIZBMCPMBZGKSV34MDEAAAAAAAAAAD5OST6",
+      "amount": "10000000",
+      "hash": "a56e65a64e927fa47f17bc2599b3b726e365d1786fda1b779ca8860d43c0b6f9"
+    }
+  ],
+  "withdrawal": {
+    "to": "GCAG7CGCXSPAT5LYCPUVTRP5YM6GVOZFEQ2E3CTECU3XTXVAOR4XFNKT",
+    "amount": "5000000",
+    "ok": true,
+    "hash": "564ec6e05d60a8f0cbb94910327cfcee5107eb28bff8d0c2f7f5fd6c2574f6b2",
+    "envelopeBytes": 4692,
+    "cpuInstructions": 4834917
+  },
+  "usdc": {
+    "asset": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+    "dailyLimit": "10000000",
+    "deposit": {
+      "customerId": "1001",
+      "address": "WDLQ7G44CU7D63L6HH3RZFYWDAYFYOAUBZBIZBMCPMBZGKSV34MDEAAAAAAAAAAD5HTR6",
+      "amount": "5000000",
+      "hash": "4f6e0290cce9904016ff6dbdde9405c9c08adf1579521599808fc8f5d684418d"
+    },
+    "withdrawal": {
+      "to": "GCAG7CGCXSPAT5LYCPUVTRP5YM6GVOZFEQ2E3CTECU3XTXVAOR4XFNKT",
+      "amount": "2500000",
+      "hash": "62997448ebf7b7275793b57a669089ef860f6b8c89a9b9fed247fb5ff460cfc3"
+    }
+  },
+  "actions": [
+    {
+      "name": "deploy guardian",
+      "hash": "5abc37d7c42cb6fac2263bc35921f25da993e103658af1b94e3cbfae0a79ea8f"
+    },
+    {
+      "name": "deploy recovery",
+      "hash": "5735444b7377ad8ee9fc98e5514e9c44a00222fe736913e2f6f755fcc526080e"
+    },
+    {
+      "name": "deploy",
+      "hash": "01e79f9c711d05118e614c8e3e3c3446e46116981d60d60434effe59f751b9ef"
+    },
+    {
+      "name": "withdraw 0.5 XLM to treasury",
+      "hash": "564ec6e05d60a8f0cbb94910327cfcee5107eb28bff8d0c2f7f5fd6c2574f6b2"
+    },
+    {
+      "name": "guardian freeze",
+      "hash": "e0ee47fc62d92db19bbdcb50302555f0b3a45ab99bef7d80ec30224d87d9876d"
+    },
+    {
+      "name": "unfreeze (pending 24 h)",
+      "hash": "ba1b23c6f8c46ade6f407556497bf991ce79a4d977eaf2562d19466d8cca3ab0"
+    }
+  ],
+  "refusals": [
+    {
+      "name": "Ed25519 key alone",
+      "error": "HostError: Error(Auth, InvalidAction)"
+    },
+    {
+      "name": "both keys, unapproved destination",
+      "error": "DestinationNotAllowed"
+    },
+    {
+      "name": "both keys, over the daily limit",
+      "error": "OverDailyLimit"
+    },
+    {
+      "name": "both keys, frozen vault",
+      "error": "Frozen"
+    }
+  ],
+  "balanceAfter": "20000000",
+  "treasuryCostXlm": "28.4281241",
+  "web": {
+    "vaultTopic": "AAAAEgAAAAHXD5ucFT4/bX459xyXFhgwXDgUDkKMhYJ7A5MqVd8YMg==",
+    "stateKeys": {
+      "instance": "AAAABgAAAAHXD5ucFT4/bX459xyXFhgwXDgUDkKMhYJ7A5MqVd8YMgAAABQAAAAB",
+      "limit": "AAAABgAAAAHXD5ucFT4/bX459xyXFhgwXDgUDkKMhYJ7A5MqVd8YMgAAABAAAAABAAAAAgAAAA8AAAAFTGltaXQAAAAAAAASAAAAASW0/NhZrsL6Y0hDjEibPDwQyYttIb5P08swy2iVPvl3AAAAAQ==",
+      "spent": "AAAABgAAAAHXD5ucFT4/bX459xyXFhgwXDgUDkKMhYJ7A5MqVd8YMgAAABAAAAABAAAAAgAAAA8AAAAFU3BlbnQAAAAAAAASAAAAASW0/NhZrsL6Y0hDjEibPDwQyYttIb5P08swy2iVPvl3AAAAAQ=="
+    }
+  }
+}
