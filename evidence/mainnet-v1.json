@@ -88,7 +88,6 @@
     "withdrawal": {
       "to": "GCAG7CGCXSPAT5LYCPUVTRP5YM6GVOZFEQ2E3CTECU3XTXVAOR4XFNKT",
       "amount": "5000000",
-      "signedAhead": "evidence/mainnet-usdc-withdrawal.xdr",
       "validFrom": 1798065318,
       "hash": "22ce58f92445aea844d403af186ccd7b2b4fe23d711c6bf843357ff8980c3347"
     }

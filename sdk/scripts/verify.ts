@@ -202,12 +202,9 @@ if (mainnet) {
   await check(`USDC deposit ${deposit.customerId}: tx ${deposit.hash.slice(0, 8)} paid ${Number(deposit.amount) / 1e7} USDC to it`, async () =>
     isCall(await decodeTx(deposit.hash), asset, "transfer", [ANY, deposit.address, BigInt(deposit.amount)]),
   );
-  await check(`USDC withdrawal: tx ${out.hash.slice(0, 8)} paid ${Number(out.amount) / 1e7} USDC to the treasury`, async () => {
-    // Signed ahead and submitted by a scheduled workflow once the vault's delay ends.
-    if ((await fetch(`${HORIZON}/transactions/${out.hash}`)).status === 404)
-      return { skip: `signed ahead, valid from ${new Date(out.validFrom * 1000).toISOString()}, not on the ledger yet` };
-    return isCall(await decodeTx(out.hash), asset, "transfer", [evidence.vault, policy.treasury, BigInt(out.amount)]);
-  });
+  await check(`USDC withdrawal: tx ${out.hash.slice(0, 8)} paid ${Number(out.amount) / 1e7} USDC to the treasury`, async () =>
+    isCall(await decodeTx(out.hash), asset, "transfer", [evidence.vault, policy.treasury, BigInt(out.amount)]),
+  );
 }
 
 /** The refusal a bad signature gives. Any other failure (network, policy) is not the point being checked. */
