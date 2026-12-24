@@ -55,10 +55,10 @@ One command, npm run verify, checks each transaction on testnet and tries the th
 Running on testnet today.
 
 00:01:12.267 --> 00:01:14.467
-Version 1 is on mainnet, holding real XLM and USDC: CCB4KVYOACUU37PA45X2XJNMSPCNC44WDITSHYJZ6JAC3MSW6EA7TKTN
+The same contract is on mainnet, holding real XLM and USDC: CDLQ7G44CU7D63L6HH3RZFYWDAYFYOAUBZBIZBMCPMBZGKSV34MDFVXY
 
 00:01:14.467 --> 00:01:19.000
-Version 1 lacks the newer freeze locks, and its guardian and recovery keys are not quantum-safe. Nothing here is audited yet.
+Small amounts, sent and withdrawn on 24 December. Nothing here is audited yet.
 
 00:01:19.000 --> 00:01:21.667
 Steal both keys. You still can't rob it.
