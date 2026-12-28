@@ -22,6 +22,10 @@ import { HYBRID_WITHDRAWAL, short, txUrl } from "@/lib/evidence";
   0.66  the door swings open on its hinge (spring-damped, so it feels heavy), boxes light up one by one
 */
 
+// Rounded: Node and the browser differ in the last digit, and React reports that as a mismatch.
+const sin = (a: number) => Number(Math.sin(a).toFixed(6));
+const cos = (a: number) => Number(Math.cos(a).toFixed(6));
+
 const C = 320; // centre of the 640x640 drawing
 const STEEL = "#565A62";
 const ACCENT = "#4D8EFF";
@@ -139,10 +143,10 @@ export function VaultStory() {
                     return (
                       <line
                         key={i}
-                        x1={232 + Math.sin(a) * r1}
-                        y1={290 - Math.cos(a) * r1}
-                        x2={232 + Math.sin(a) * 50}
-                        y2={290 - Math.cos(a) * 50}
+                        x1={232 + sin(a) * r1}
+                        y1={290 - cos(a) * r1}
+                        x2={232 + sin(a) * 50}
+                        y2={290 - cos(a) * 50}
                         stroke="#868B95"
                         strokeWidth={i % 5 === 0 ? 1.4 : 0.8}
                       />
@@ -166,8 +170,8 @@ export function VaultStory() {
                   <circle cx={C} cy={450} r={56} fill="none" />
                   {[0, 120, 240].map((a) => {
                     const r = (a * Math.PI) / 180;
-                    const x = C + Math.sin(r) * 46;
-                    const y = 450 - Math.cos(r) * 46;
+                    const x = C + sin(r) * 46;
+                    const y = 450 - cos(r) * 46;
                     return (
                       <g key={a}>
                         <line x1={C} y1={450} x2={x} y2={y} stroke="#70757E" strokeWidth={6} strokeLinecap="round" />
@@ -473,10 +477,10 @@ function Blueprint({ p, reduce }: { p: MotionValue<number>; reduce: boolean | nu
             key={i}
             p={p}
             at={0.02 + (i / 72) * 0.25}
-            x1={C + Math.cos(a) * 345}
-            y1={C + Math.sin(a) * 345}
-            x2={C + Math.cos(a) * (r1 + 8)}
-            y2={C + Math.sin(a) * (r1 + 8)}
+            x1={C + cos(a) * 345}
+            y1={C + sin(a) * 345}
+            x2={C + cos(a) * (r1 + 8)}
+            y2={C + sin(a) * (r1 + 8)}
           />
         );
       })}
