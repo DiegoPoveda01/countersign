@@ -13,7 +13,7 @@ Needs Node 22.18+ and network access. No account, wallet, key, API token or envi
 git clone https://github.com/DiegoPoveda01/countersign && cd countersign/sdk
 npm install
 npm run verify     # about 10 s: re-reads the recorded run from testnet. Ends with "all checks passed", or "no check failed" if some were skipped
-npm test           # a few seconds: 19 tests, 0 fail
+npm test           # a few seconds: 22 tests, 0 fail
 npm run verify -- mainnet   # about a minute: the same for the mainnet run. Read-only; it signs and sends nothing
 npm run demo       # about 100 s: deploys a new vault on testnet and walks through every rule
 cd .. && cargo test   # 47 tests (44 vault, 3 role); the first build compiles soroban-sdk and is slower

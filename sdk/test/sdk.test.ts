@@ -1,8 +1,8 @@
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { Address, Keypair, StrKey, nativeToScVal } from "@stellar/stellar-sdk";
+import { Address, Keypair, StrKey, nativeToScVal, type Transaction } from "@stellar/stellar-sdk";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import {
   SIZES,
   Vault,
@@ -129,4 +129,34 @@ test("reading movements waits and tries again when the RPC says too many request
   };
   assert.deepEqual(await vault.movements(undefined, 100), []);
   assert.equal(calls, 2);
+});
+
+/** Submits against a stubbed RPC: what `sendTransaction` answers, then each look at the transaction. */
+async function submitWith(t: TestContext, sent: string, look: (i: number) => string) {
+  const vault = Vault.connect({ contractId: VAULT });
+  let looks = 0;
+  t.mock.method(globalThis, "setTimeout", (f: () => void) => void setImmediate(f)); // no real waiting
+  t.mock.method(vault.server, "sendTransaction", async () => ({ status: sent, hash: "abc" }));
+  t.mock.method(vault.server, "getTransaction", async () => {
+    const status = look(looks++);
+    if (status === "429") throw new Error("Request failed with status code 429");
+    return { status };
+  });
+  return vault.submit({} as Transaction);
+}
+
+test("a look at the transaction that fails does not make the transaction a failure", async (t) => {
+  assert.equal(await submitWith(t, "PENDING", (i) => ["NOT_FOUND", "429", "SUCCESS"][i]), "abc");
+});
+
+test("a transaction that could not be confirmed is reported as unknown, with its hash", async (t) => {
+  await assert.rejects(submitWith(t, "PENDING", () => "429"), /abc was sent but could not be confirmed/);
+});
+
+test("a transaction the network never took, or that failed, is an error", async (t) => {
+  await assert.rejects(submitWith(t, "TRY_AGAIN_LATER", () => "NOT_FOUND"), /did not take the transaction/);
+  t.mock.restoreAll();
+  await assert.rejects(submitWith(t, "PENDING", () => "FAILED"), /abc ended FAILED/);
+  t.mock.restoreAll();
+  await assert.rejects(submitWith(t, "PENDING", () => "NOT_FOUND"), /abc ended NOT_FOUND/);
 });

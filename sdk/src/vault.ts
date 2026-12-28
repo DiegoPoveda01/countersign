@@ -276,7 +276,8 @@ export class Vault {
    * Moves funds out of the vault. The asset contract asks the vault to
    * authorize the transfer; the vault's `__check_auth` accepts only when both
    * signatures verify and the transfer fits the policy (approved destination,
-   * daily limit, not frozen). A rejection is returned, not thrown.
+   * daily limit, not frozen). A rejection found in
+   * simulation is returned, not thrown.
    */
   async withdraw(p: WithdrawParams): Promise<WithdrawResult> {
     const args = [
@@ -539,9 +540,17 @@ export class Vault {
   async submit(tx: Transaction): Promise<string> {
     const sent = await this.server.sendTransaction(tx);
     if (sent.status === "ERROR") throw new Error(`rejected by RPC: ${sent.errorResult?.toXDR("base64")}`);
+    if (sent.status === "TRY_AGAIN_LATER") throw new Error("the network is busy and did not take the transaction: try again");
     // One look a second until the transaction can no longer be included, so NOT_FOUND means it never will be.
-    const done = await this.server.pollTransaction(sent.hash, { attempts: TX_SECONDS + 10 });
-    if (done.status !== "SUCCESS") throw new Error(`transaction ${sent.hash} ended ${done.status}`);
+    // A look that fails says nothing about the transaction, which may still land: keep looking.
+    let status = "unknown";
+    for (let i = 0; i < TX_SECONDS + 10 && status !== "SUCCESS" && status !== "FAILED"; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 1000));
+      status = await this.server.getTransaction(sent.hash).then((t) => t.status, () => "unknown");
+    }
+    if (status === "unknown")
+      throw new Error(`transaction ${sent.hash} was sent but could not be confirmed: look it up before sending another`);
+    if (status !== "SUCCESS") throw new Error(`transaction ${sent.hash} ended ${status}`);
     return sent.hash;
   }
 
