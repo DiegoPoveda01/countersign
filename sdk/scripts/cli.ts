@@ -65,6 +65,7 @@ const USAGE = `usage:
   countersign finish-recovery <vault>                    (anyone, once the delay has passed)
 
 Amounts are XLM, or the Stellar asset whose contract --asset names (7 decimals).
+The signatures on a prepare-* request last 1 hour; --valid-hours N changes that (up to 168).
 Commands that send a transaction pay fees from --payer-key payer.key.json or from
 the secret in COUNTERSIGN_PAYER_SECRET.`;
 
@@ -95,6 +96,7 @@ const { positionals, values } = parseArgs({
     allow: { type: "string" },
     limit: { type: "string" },
     "delay-hours": { type: "string", default: "24" },
+    "valid-hours": { type: "string", default: "1" },
     yes: { type: "boolean", default: false },
   },
 });
@@ -111,8 +113,17 @@ const need = <T>(v: T | undefined, what: string): T => v ?? fail(`missing ${what
 /** "2.5" -> 25000000n. Exact: no rounding, no exponents. */
 function stroops(text: string): bigint {
   const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(text) ?? fail(`not an amount: ${text} (use up to 7 decimals, like 2.5)`);
-  const n = BigInt(m[1]) * 10_000_000n + BigInt((m[2] ?? "").padEnd(7, "0"));
+  return BigInt(m[1]) * 10_000_000n + BigInt((m[2] ?? "").padEnd(7, "0"));
+}
+function positive(text: string): bigint {
+  const n = stroops(text);
   return n > 0n ? n : fail("the amount must be more than 0");
+}
+/** --valid-hours in ledgers of about 5 s. */
+function validFor(): number {
+  const hours = Number(values["valid-hours"]);
+  if (!(hours > 0 && hours <= 168)) fail("--valid-hours must be more than 0 and at most 168");
+  return Math.ceil(hours * 720);
 }
 function payerKey(): Keypair {
   const secret = values["payer-key"]
@@ -143,7 +154,8 @@ function writeRequest(req: Awaited<ReturnType<Vault["prepare"]>>) {
 
 /** Writes the request for a call the vault makes to itself, signed like a withdrawal. */
 async function prepareChange(vault: Vault, method: string, args: xdr.ScVal[]) {
-  writeRequest(await vault.prepare({ contract: vault.contractId, method, args, feePayer: need(values.payer, "--payer") }));
+  const feePayer = need(values.payer, "--payer");
+  writeRequest(await vault.prepare({ contract: vault.contractId, method, args, feePayer, validFor: validFor() }));
 }
 const addressArg = (a: string) => new Address(a).toScVal();
 
@@ -237,7 +249,7 @@ switch (command) {
     const guardian = need(values.guardian, "--guardian");
     const recovery = need(values.recovery, "--recovery");
     const allowed = [need(values.allow, "--allow")];
-    const limit = stroops(need(values.limit, "--limit"));
+    const limit = positive(need(values.limit, "--limit"));
     const delay = Math.round(Number(values["delay-hours"]) * 3600);
     if (!(delay > 0 && delay <= 30 * 86_400)) fail("--delay-hours must be more than 0 and at most 720");
     const feePayer = payerKey();
@@ -267,7 +279,7 @@ switch (command) {
   case "deposit": {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
     const customerId = BigInt(need(extra, "<customer-id>"));
-    const amount = stroops(need(values.amount, "--amount"));
+    const amount = positive(need(values.amount, "--amount"));
     const hash = await vault.deposit({ customerId, amount, from: payerKey(), asset: values.asset });
     console.log(`deposited  ${money(amount)} for customer ${customerId}\nhttps://stellar.expert/explorer/testnet/tx/${hash}`);
     break;
@@ -275,7 +287,7 @@ switch (command) {
 
   case "prepare": {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
-    const amount = stroops(need(values.amount, "--amount"));
+    const amount = positive(need(values.amount, "--amount"));
     const to = need(values.to, "--to");
     // The vault decides when the signed call arrives; these only save the
     // custodians from signing something it would refuse today.
@@ -289,6 +301,7 @@ switch (command) {
       amount,
       feePayer: need(values.payer, "--payer"),
       asset: values.asset,
+      validFor: validFor(),
     });
     writeRequest(req);
     break;
@@ -296,6 +309,7 @@ switch (command) {
 
   case "prepare-limit": {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
+    // 0 is allowed: it stops an asset from leaving, at once.
     const limit = nativeToScVal(stroops(need(values.limit, "--limit")), { type: "i128" });
     await prepareChange(vault, "set_limit", [addressArg(values.asset ?? vault.nativeAsset), limit]);
     break;
