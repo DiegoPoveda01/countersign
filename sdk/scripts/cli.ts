@@ -190,6 +190,7 @@ switch (command) {
   case "balances": {
     const vault = Vault.connect({ contractId: need(target, "<vault>") });
     const from = values["from-ledger"] ? Number(values["from-ledger"]) : undefined;
+    if (from !== undefined && !(Number.isInteger(from) && from > 0)) fail("--from-ledger must be a ledger number");
     const t = tally(await vault.movements(values.asset, from));
     for (const [id, amount] of [...t.customers].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
       console.log(`customer ${id}  ${money(amount)}  ${depositAddress(target, id)}`);
@@ -197,6 +198,7 @@ switch (command) {
     if (t.untagged) console.log(`untagged deposits  ${money(t.untagged)}`);
     console.log(`withdrawn  ${money(t.withdrawn)}`);
     console.log(`on chain   ${money(await vault.balance(values.asset))}`);
+    if (from === undefined) console.log("(deposits and withdrawals of about the last 7 days, what public RPC keeps)");
     break;
   }
 
@@ -351,6 +353,7 @@ switch (command) {
 
   case "sign": {
     if (values.ed && values.pq) fail("pass --ed or --pq, not both: each key signs on its own");
+    if (!values.ed && !values.pq) fail(`pass --ed or --pq\n\n${USAGE}`);
     const file = need(target, "<req.json>");
     const req = readJSON<Request>(file);
     const vault = Vault.connect({ contractId: req.vault, networkPassphrase: req.network });
@@ -361,7 +364,7 @@ switch (command) {
     console.log(`vault    ${review.vault}\nnetwork  ${req.network}`);
     if (review.transfer) {
       const native = review.contract === vault.nativeAsset;
-      console.log(`sends    ${native ? xlm(review.transfer.amount) : `${review.transfer.amount} units of asset ${review.contract}`}`);
+      console.log(`sends    ${native ? xlm(review.transfer.amount) : `${review.transfer.amount} units (${decimal(review.transfer.amount)} with 7 decimals) of asset ${review.contract}`}`);
       console.log(`to       ${review.transfer.to}`);
     } else {
       console.log(`calls    ${review.method} on ${review.contract}`);
@@ -381,14 +384,12 @@ switch (command) {
       if (toHex(kp.rawPublicKey()) !== toHex(stored.ed)) fail("this Ed25519 key is not the vault's");
       req.ed = review.payloads.map((p) => toHex(kp.sign(Buffer.from(p))));
       console.log(`signed ${req.ed.length} payload(s) with Ed25519`);
-    } else if (values.pq) {
-      const seed = fromHex(need(readJSON<{ pqSeed?: string }>(values.pq).pqSeed, "pqSeed in key file"));
+    } else {
+      const seed = fromHex(need(readJSON<{ pqSeed?: string }>(need(values.pq, "--pq")).pqSeed, "pqSeed in key file"));
       const { publicKey, secretKey } = ml_dsa65.keygen(seed);
       if (toHex(publicKey) !== toHex(stored.pq)) fail("this ML-DSA-65 key is not the vault's");
       req.pq = review.payloads.map((p) => toHex(ml_dsa65.sign(p, secretKey)));
       console.log(`signed ${req.pq.length} payload(s) with ML-DSA-65`);
-    } else {
-      fail(`pass --ed or --pq\n\n${USAGE}`);
     }
     writeFileSync(file, JSON.stringify(req, null, 2) + "\n");
     break;
