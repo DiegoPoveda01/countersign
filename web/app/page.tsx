@@ -496,7 +496,7 @@ export default function Home() {
 
 const OPTIONS = ["Countersign", "Stellar multisig", "MPC wallet", "ML-DSA key alone", "Post-quantum signer on a Stellar account"];
 const COMPARE = [
-  ["A quantum computer derives the Ed25519 key", "yes, still safe", "no, funds move", "only if it signs with ML-DSA too", "yes, still safe", "yes, once live"],
+  ["A quantum computer derives the Ed25519 key", "yes, still safe", "no, funds move", "only if it signs with ML-DSA too", "yes, still safe", "yes, once live, if ML-DSA is required"],
   ["A flaw is found in ML-DSA", "yes, Ed25519 still needed", "yes, not used", "yes, not used", "no, funds move", "yes, if it also requires Ed25519"],
   ["One stolen key", "yes, both keys needed", "yes, below the threshold", "yes, one share", "no, funds move", "yes, below the threshold"],
   ["Allowlist, daily limit, 24 h delay", "yes, in the contract", "no, thresholds only", "off chain, enforced by the vendor", "no", "no, thresholds only"],
