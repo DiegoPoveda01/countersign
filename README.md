@@ -1,6 +1,6 @@
 # Countersign
 
-**Steal both keys. You still can't rob it.** Quantum-safe custody for exchanges and custodians on Stellar: a thief with both keys meets an allowlist, a daily limit and a 24-hour wait in which a guardian can veto.
+**Steal both keys. You still can't rob it.** An exchange's shared wallet is only as safe as its keys. Countersign adds rules that the keys alone cannot break at once. It is quantum-safe custody for exchanges and custodians on Stellar: a thief with both keys meets an allowlist, a daily limit and a 24-hour wait in which a guardian can veto.
 
 Four ways to check it, shortest first:
 
@@ -180,19 +180,20 @@ npm run cli -- sign .keys/req.json --ed .keys/ed.json    # custodian A, Ed25519 
 npm run cli -- sign .keys/req.json --pq .keys/pq.json    # custodian B, ML-DSA-65 only
 npm run cli -- submit .keys/req.json --payer-key .keys/payer.json
 
-# the guardian, when something looks wrong. <address> is the pending destination,
-# the asset contract (cancels a limit raise) or the recovery address (cancels a recovery)
-npm run cli -- veto <vault> <address> --ed .keys/g-ed.json --pq .keys/g-pq.json --payer-key .keys/payer.json
-npm run cli -- freeze <vault> --ed .keys/g-ed.json --pq .keys/g-pq.json --payer-key .keys/payer.json
-
-# opening it again: both keys sign, one at a time, then the delay runs
-npm run cli -- prepare-unfreeze <vault> --payer G… --out .keys/open.json   # then sign and submit as above
-
 # changing the policy or the keys: same steps, prepare, then sign twice and submit
 npm run cli -- prepare-limit <vault> --limit 3 --payer G… --out .keys/req.json
 npm run cli -- prepare-allow <vault> <address> --payer G… --out .keys/req.json      # or prepare-disallow
 npm run cli -- keys --ed-out .keys/new-ed.json --pq-out .keys/new-pq.json --pub-out .keys/new-pub.json
 npm run cli -- prepare-rotate <vault> --keys .keys/new-pub.json --payer G… --out .keys/req.json
+
+# the guardian, when something looks wrong. <address> is the pending destination,
+# the asset contract (cancels a limit raise) or the recovery address (cancels a recovery)
+npm run cli -- veto <vault> <address> --ed .keys/g-ed.json --pq .keys/g-pq.json --payer-key .keys/payer.json
+npm run cli -- freeze <vault> --ed .keys/g-ed.json --pq .keys/g-pq.json --payer-key .keys/payer.json
+
+# opening it again: both keys sign, one at a time, then the delay runs.
+# Until it opens, the vault refuses withdrawals and any other change those keys ask for
+npm run cli -- prepare-unfreeze <vault> --payer G… --out .keys/open.json   # then sign and submit as above
 
 # a vault key is lost: the recovery address proposes new keys, anyone installs them after the delay
 npm run cli -- start-recovery <vault> --keys .keys/new-pub.json --ed .keys/r-ed.json --pq .keys/r-pq.json --payer-key .keys/payer.json
@@ -206,7 +207,7 @@ npm run cli -- address <vault> 1003
 
 Signatures on a `prepare` request last one hour; `--valid-hours 24` gives custodians in different places longer. `prepare-limit --limit 0` stops an asset from leaving, at once. Replacing the guardian or the recovery address is in the SDK only (`replaceGuardian`, `replaceRecovery`), with both signers in one process.
 
-Amounts are XLM. `--asset C…` on `deploy`, `deposit`, `prepare`, `prepare-limit`, `policy` and `balances` uses another Stellar asset, by its contract.
+Amounts are XLM. `--asset C…` on `deploy`, `deposit`, `prepare`, `prepare-limit`, `policy` and `balances` uses another Stellar asset, by its contract; a `G…` account that pays or receives it needs a trustline.
 
 `sign` does not trust the file: it recomputes the payload from the authorization entry, shows the amount, destination and expiry it authorizes, and asks before signing (`--yes` skips the question). It also checks the key against the one the vault stores; `submit` refuses a request whose payload changed since `prepare`. The fee payer is any funded account: it pays the fee and cannot move vault funds.
 
