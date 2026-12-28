@@ -65,7 +65,7 @@ export default function Home() {
               <h2 className={h2}>Break it yourself.</h2>
               <Reveal delay={0.15}>
                 <p className={lead}>
-                  Make a vault of your own on testnet, then play the thief. Your keys are generated in this tab and never
+                  Make a vault of your own on testnet in about 20 seconds, then play the thief. Your keys are generated in this tab and never
                   leave it. What passes is a real testnet transaction. What is refused was simulated against your vault by the
                   public RPC and never submitted; open it to read the answer.
                 </p>
@@ -113,7 +113,7 @@ export default function Home() {
               ].map(([t, b, code, color], i) => (
                 <li key={t} className={`py-8 md:px-7 ${i === 0 ? "md:pl-0" : "border-line-2 md:border-l"} ${i === 2 ? "md:pr-0" : ""}`}>
                   <Reveal delay={i * 0.12}>
-                    <div className="mb-6 rounded-lg border border-line bg-ink/70 px-3 py-4">
+                    <div className="mb-6 rounded-lg border border-line bg-ink/70 px-3 py-4 md:flex md:min-h-[181px] md:items-center">
                       {[<AddressArt key="a" />, <DepositArt key="d" />, <ReleaseArt key="r" />][i]}
                     </div>
                     <p className="font-mono text-[13px] text-faint">Step {i + 1}</p>
@@ -155,9 +155,11 @@ export default function Home() {
                   signs it with one key.
                 </p>
                 <pre className="mt-4 overflow-x-auto rounded-lg border border-line-2 bg-ink/70 px-3.5 py-3 font-mono text-[12.5px] leading-[1.8] text-soft">
-                  {"countersign prepare <vault> --to G… --amount 2\n"}
-                  <span className="text-faint">{"# custodian A          # custodian B\n"}</span>
-                  {"countersign sign --ed   countersign sign --pq\n"}
+                  {"countersign prepare <vault> --to G… --amount 2 \\\n  --payer G… --out req.json\n"}
+                  <span className="text-faint">{"# custodian A\n"}</span>
+                  {"countersign sign req.json --ed ed.key.json\n"}
+                  <span className="text-faint">{"# custodian B\n"}</span>
+                  {"countersign sign req.json --pq pq.key.json\n"}
                   {"countersign submit req.json"}
                 </pre>
               </Reveal>

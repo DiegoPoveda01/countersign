@@ -210,7 +210,10 @@ export default function Sandbox() {
             ))}
           </div>
           {busy || used.length < ATTACKS.length ? (
-            <p className="mt-4 text-xs text-faint">The freeze unlocks after the other four: a frozen vault refuses everything. Reloading the page loses these keys.</p>
+            <p className="mt-4 text-xs text-faint">
+              {used.length < LAST && "The freeze unlocks after the other four: a frozen vault refuses everything. "}
+              Reloading the page loses these keys.
+            </p>
           ) : (
             <div className="mt-5 flex flex-wrap items-center gap-4">
               <p className="text-soft">You had both keys. Only the treasury was ever paid.</p>
