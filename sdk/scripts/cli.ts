@@ -114,8 +114,9 @@ const xlm = (stroops: bigint) => `${decimal(stroops)} XLM`;
 const money = (units: bigint) => (values.asset ? `${decimal(units)} of asset ${values.asset}` : xlm(units));
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 function fail(message: string): never {
-  // Two refusals the network raises, not the vault. The vault's own codes stop at 9 and are printed by name.
+  // Refusals the network raises, not the vault. The vault's own codes stop at 9 and are printed by name.
   if (message.includes("Error(Contract, #10)")) message = "refused: not enough balance of this asset";
+  if (message.includes("Error(Contract, #13)")) message = "refused: an account in this transfer has no trustline for this asset";
   if (message.includes("Error(Auth, ExistingValue)")) message = "refused: this request was already used";
   console.error(message);
   process.exit(1);
@@ -405,6 +406,7 @@ switch (command) {
     if (!req.ed || !req.pq) fail(`missing the ${req.ed ? "ML-DSA-65" : "Ed25519"} signature: run sign first`);
     const payer = payerKey();
     const vault = Vault.connect({ contractId: req.vault, networkPassphrase: req.network });
+    if (req.validUntil <= (await vault.server.getLatestLedger()).sequence) fail("this request has expired: run prepare again");
     const sigs = req.payloads.map((_, i) => ({ ed: fromHex(req.ed![i]), pq: fromHex(req.pq![i]) }));
     const r = await vault.submitPrepared(req, sigs, payer);
     if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
