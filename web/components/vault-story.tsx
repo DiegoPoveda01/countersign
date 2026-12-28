@@ -365,7 +365,7 @@ const STEPS = [
   {
     rail: "Second key",
     title: "The second dial is lattice math.",
-    body: "ML‑DSA‑65 (FIPS 204) has no known quantum attack. Protocol 30 verifies it on chain, and the vault asks for it on every withdrawal.",
+    body: "ML‑DSA‑65 (FIPS 204) has no known practical attack, quantum or classical. Protocol 30 verifies it on chain, and the vault asks for it on every withdrawal.",
     status: <span className="text-green">ed25519 ok, ml_dsa_65 ok (3,309 B signature)</span>,
   },
   {
