@@ -180,7 +180,8 @@ npm run cli -- sign .keys/req.json --ed .keys/ed.json    # custodian A, Ed25519 
 npm run cli -- sign .keys/req.json --pq .keys/pq.json    # custodian B, ML-DSA-65 only
 npm run cli -- submit .keys/req.json --payer-key .keys/payer.json
 
-# the guardian, when something looks wrong
+# the guardian, when something looks wrong. <address> is the pending destination,
+# the asset contract (cancels a limit raise) or the recovery address (cancels a recovery)
 npm run cli -- veto <vault> <address> --ed .keys/g-ed.json --pq .keys/g-pq.json --payer-key .keys/payer.json
 npm run cli -- freeze <vault> --ed .keys/g-ed.json --pq .keys/g-pq.json --payer-key .keys/payer.json
 

@@ -60,6 +60,8 @@ const USAGE = `usage:
   countersign submit   <req.json>
   countersign freeze   <vault> --ed <key.json> --pq <key.json>             (the guardian's keys)
   countersign veto     <vault> <address> --ed <key.json> --pq <key.json>   (the guardian's keys)
+                              <address> is the pending destination, the asset contract (cancels a limit raise)
+                              or the recovery address (cancels a recovery)
   countersign start-recovery  <vault> --keys new.pub.json --ed <key.json> --pq <key.json>
                               (the recovery address's keys)
   countersign finish-recovery <vault>                    (anyone, once the delay has passed)
@@ -112,6 +114,9 @@ const xlm = (stroops: bigint) => `${decimal(stroops)} XLM`;
 const money = (units: bigint) => (values.asset ? `${decimal(units)} of asset ${values.asset}` : xlm(units));
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 function fail(message: string): never {
+  // Two refusals the network raises, not the vault. The vault's own codes stop at 9 and are printed by name.
+  if (message.includes("Error(Contract, #10)")) message = "refused: not enough balance of this asset";
+  if (message.includes("Error(Auth, ExistingValue)")) message = "refused: this request was already used";
   console.error(message);
   process.exit(1);
 }
@@ -213,7 +218,7 @@ switch (command) {
     ]);
     console.log(`daily limit     ${money(policy.limit)} (spent today ${money(policy.spentToday)})`);
     if (policy.pendingEta > 0) {
-      console.log(`pending limit   ${money(policy.pendingLimit)} from ${new Date(policy.pendingEta * 1000).toISOString()}`);
+      console.log(`pending limit   ${money(policy.pendingLimit)} from ${new Date(policy.pendingEta * 1000).toISOString()} (to cancel: veto ${values.asset ?? vault.nativeAsset})`);
     }
     console.log(`delay           ${config.delay / 3600} h for new destinations, raised limits and recovery`);
     console.log(`guardian        ${config.guardian} (can freeze and veto, cannot move funds)`);
