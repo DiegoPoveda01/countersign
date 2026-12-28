@@ -101,9 +101,15 @@ const { positionals, values } = parseArgs({
   },
 });
 const [command, target, extra] = positionals;
-const xlm = (stroops: bigint) => `${Number(stroops) / 1e7} XLM`;
+/** 25000000n -> "2.5". Exact, like `stroops` below. */
+function decimal(units: bigint): string {
+  const digits = String(units < 0n ? -units : units).padStart(8, "0");
+  const fraction = digits.slice(-7).replace(/0+$/, "");
+  return `${units < 0n ? "-" : ""}${digits.slice(0, -7)}${fraction && `.${fraction}`}`;
+}
+const xlm = (stroops: bigint) => `${decimal(stroops)} XLM`;
 /** An amount of the asset in --asset, or of XLM. */
-const money = (units: bigint) => (values.asset ? `${Number(units) / 1e7} of asset ${values.asset}` : xlm(units));
+const money = (units: bigint) => (values.asset ? `${decimal(units)} of asset ${values.asset}` : xlm(units));
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 function fail(message: string): never {
   console.error(message);
@@ -162,7 +168,7 @@ const addressArg = (a: string) => new Address(a).toScVal();
 /** An argument as a custodian can check it: a key's hash is what `keys` printed. */
 function show(arg: unknown): string {
   if (arg instanceof Uint8Array) return arg.length > 32 ? `ml-dsa-65 key sha256 ${sha256(arg)}` : toHex(arg);
-  return typeof arg === "bigint" ? `${Number(arg) / 1e7}` : String(arg);
+  return typeof arg === "bigint" ? decimal(arg) : String(arg);
 }
 
 /** What a submitted change did, by contract method. */
@@ -344,6 +350,7 @@ switch (command) {
   }
 
   case "sign": {
+    if (values.ed && values.pq) fail("pass --ed or --pq, not both: each key signs on its own");
     const file = need(target, "<req.json>");
     const req = readJSON<Request>(file);
     const vault = Vault.connect({ contractId: req.vault, networkPassphrase: req.network });
@@ -414,7 +421,7 @@ switch (command) {
     const what = need(extra, "<address>");
     const r = await vault.veto(what, await asRole(vault, "guardian"));
     if (!r.ok) fail(`refused: ${r.error ?? r.reason}`);
-    console.log(`vetoed the pending change for ${what}`);
+    console.log(`veto sent for ${what}: it cancels a change still pending, not one already active`);
     console.log(`https://stellar.expert/explorer/testnet/tx/${r.hash}`);
     break;
   }

@@ -190,6 +190,7 @@ npm run cli -- prepare-unfreeze <vault> --payer G… --out .keys/open.json   # t
 # changing the policy or the keys: same steps, prepare, then sign twice and submit
 npm run cli -- prepare-limit <vault> --limit 3 --payer G… --out .keys/req.json
 npm run cli -- prepare-allow <vault> <address> --payer G… --out .keys/req.json      # or prepare-disallow
+npm run cli -- keys --ed-out .keys/new-ed.json --pq-out .keys/new-pq.json --pub-out .keys/new-pub.json
 npm run cli -- prepare-rotate <vault> --keys .keys/new-pub.json --payer G… --out .keys/req.json
 
 # a vault key is lost: the recovery address proposes new keys, anyone installs them after the delay
