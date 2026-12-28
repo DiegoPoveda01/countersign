@@ -12,7 +12,7 @@ Needs Node 22.18+ and network access. No account, wallet, key, API token or envi
 ```bash
 git clone https://github.com/DiegoPoveda01/countersign && cd countersign/sdk
 npm install
-npm run verify     # about 10 s: re-reads the recorded run from testnet. Ends with "all checks passed"
+npm run verify     # about 10 s: re-reads the recorded run from testnet. Ends with "all checks passed", or "no check failed" if some were skipped
 npm test           # a few seconds: 19 tests, 0 fail
 npm run verify -- mainnet   # about a minute: the same for the mainnet run. Read-only; it signs and sends nothing
 npm run demo       # about 100 s: deploys a new vault on testnet and walks through every rule
@@ -35,7 +35,7 @@ Things that can look like a failure and are not:
 
 - `npm run demo` prints refused withdrawals. They are the point: each refusal names the rule that stopped it. The run fails only if it exits non-zero.
 - `npm run demo` overwrites `evidence/testnet.json`, so `verify` then checks your vault. `git restore evidence/testnet.json` brings back the recorded one.
-- `npm run verify` may print `skip`: public RPC keeps events for about 7 days, and the recorded Ed25519 signature expires. A skip is not counted as a pass; the last line says how many there were.
+- `npm run verify` may print `skip`: public RPC keeps events for about 7 days, the recorded Ed25519 signature expires, and a public server may refuse too many requests (run it again later). A skip is not counted as a pass; the last line says how many there were.
 - The testnet vault may read as frozen. The demo ends with an unfreeze that waits 24 h.
 - `npm install` reports 2 high-severity advisories, both the same one: `axios`, through `@stellar/stellar-sdk`. The only fix npm offers is an older major version of the Stellar SDK, without Protocol 30.
 - Testnet and friendbot are sometimes busy. Run the command again.

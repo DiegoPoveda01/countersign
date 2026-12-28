@@ -37,9 +37,24 @@ const vault = Vault.connect({ contractId: evidence.vault, ...chain });
 
 let failed = 0;
 let skipped = 0;
-const check = async (label: string, fn: () => Promise<boolean | string | { skip: string }>) => {
+type Result = boolean | string | { skip: string };
+const BUSY = /processing limit|status code 429|horizon 429/i;
+/** A public server that refuses for too many requests says nothing about the vault: wait, then skip. */
+async function unlessBusy(fn: () => Promise<Result>): Promise<Result> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      // The SDK can reject with the raw JSON-RPC error object, not an Error.
+      if (!BUSY.test((e as { message?: string }).message ?? "")) throw e;
+      if (i === 4) return { skip: "the public server refused it (too many requests); run again later" };
+      await new Promise((r) => setTimeout(r, 2000 * i));
+    }
+  }
+}
+const check = async (label: string, fn: () => Promise<Result>) => {
   try {
-    const r = await fn();
+    const r = await unlessBusy(fn);
     if (typeof r === "object") {
       skipped++;
       console.log(`skip  ${label}  (${r.skip})`);
@@ -246,10 +261,8 @@ await check("vault still holds what the run left in it", async () => {
 // Rebuild per-customer balances from the asset contract's events alone.
 await check("per-customer deposits rebuilt from chain events match the evidence", async () => {
   const expired = "the deposits are older than the RPC's event window (about 7 days)";
-  const busy = "the public RPC refused the event scan (too many requests); run again later";
   const moves = await vault.movements(undefined, evidence.deployLedger).catch((e: { message?: string }) => {
     if (/startLedger/i.test(e.message ?? "")) return expired;
-    if (/processing limit|status code 429/i.test(e.message ?? "")) return busy;
     throw e;
   });
   if (typeof moves === "string") return { skip: moves };
@@ -300,5 +313,5 @@ if (!mainnet) {
 }
 
 const rest = skipped ? `, ${skipped} skipped` : "";
-console.log(failed ? `\n${failed} check(s) failed${rest}` : `\nall checks passed${rest}`);
+console.log(failed ? `\n${failed} check(s) failed${rest}` : `\n${skipped ? "no check failed" : "all checks passed"}${rest}`);
 process.exit(failed ? 1 : 0);
