@@ -164,7 +164,7 @@ export function LivePolicy() {
             live
           </span>
         ) : (
-          <span className="text-xs text-faint">{status === "loading" ? "reading…" : "node unreachable, showing the deployed policy"}</span>
+          <span className="text-xs text-faint">{status === "loading" ? "reading…" : "node not answering, showing the last known policy"}</span>
         )}
       </div>
       <dl>
