@@ -115,7 +115,7 @@ export function DepositArt() {
         </text>
       </motion.g>
       <motion.text
-        x="112"
+        x="106"
         y="84"
         fill={ACCENT}
         fontSize="11"
@@ -156,7 +156,7 @@ function MiniDial({ cx, on, delay, label }: { cx: number; on: boolean; delay: nu
         transition={{ delay: delay + 0.8, duration: 0.3 }}
       />
       <motion.g
-        style={{ originX: `${cx}px`, originY: "52px" }}
+        style={{ originX: 0.5, originY: 1 }} // of the needle's own box: its foot, the dial's centre
         initial={{ rotate: 0 }}
         animate={on ? { rotate: 230 } : {}}
         transition={{ delay, duration: 1, ease: EASE }}
