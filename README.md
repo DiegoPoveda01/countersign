@@ -2,7 +2,12 @@
 
 **Steal both keys. You still can't rob it.** Quantum-safe custody for exchanges and custodians on Stellar.
 
-Try it: [make a vault on testnet and rob it from your browser](https://countersign-vault.vercel.app/#sandbox), about a minute, no wallet needed. Watch it: [85-second video](https://countersign-vault.vercel.app/countersign.mp4), with its [text](web/public/countersign.en.vtt). Or run the whole walkthrough: `cd sdk && npm install && npm run demo`.
+Four ways to check it, shortest first:
+
+1. **On mainnet.** [0.25 USDC released](https://stellar.expert/explorer/public/tx/62997448ebf7b7275793b57a669089ef860f6b8c89a9b9fed247fb5ff460cfc3) by a withdrawal that carries both signatures, Ed25519 and ML-DSA-65. The rest of that run is under [Mainnet](#mainnet).
+2. **In your browser.** [Make a vault on testnet and rob it](https://countersign-vault.vercel.app/#sandbox): about a minute, no wallet needed.
+3. **On video.** [85 seconds](https://countersign-vault.vercel.app/countersign.mp4), with its [text](web/public/countersign.en.vtt).
+4. **From a clone.** `cd sdk && npm install && npm run demo` walks through every rule on a new testnet vault in about 100 seconds. [AGENTS.md](AGENTS.md#claims-and-where-to-check-them) lists each claim with the code and the test behind it.
 
 One Soroban vault holds every customer's funds:
 
