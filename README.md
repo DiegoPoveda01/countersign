@@ -11,9 +11,9 @@ Four ways to check it, shortest first:
 
 One Soroban vault holds every customer's funds:
 
-- **Deposits (CAP-84).** Each customer gets a muxed deposit address: the vault's contract id plus a 64-bit customer id (`W…`). The transfer event names the customer (`to_muxed_id`), so balances per customer come straight from chain events. No account per customer, no reserves.
+- **Deposits (CAP-84).** Each customer gets a muxed deposit address: the vault's contract id plus a 64-bit customer id (`W…`). The transfer event names the customer (`to_muxed_id`), so each customer's deposits come straight from chain events. No account per customer, no reserves.
 - **Withdrawals (CAP-87).** The vault is a custom account. Its `__check_auth` requires an Ed25519 signature **and** an ML-DSA-65 (FIPS 204) signature over the same payload, both verified on chain (`ed25519_verify`, `ml_dsa_65_verify`, Protocol 30).
-- **Policy, on chain.** Both signatures are not enough on their own. A withdrawal must also go to an approved destination, fit a daily limit and find the vault open. Loosening the policy waits 24 hours; a guardian can freeze the vault and veto changes but never move funds; a recovery address can install new keys after the delay. Guardian and recovery are accounts that need both signatures too, so breaking Ed25519 opens no side door. If both keys are stolen, the guardian's freeze holds: while frozen the keys cannot rotate, cancel a recovery, change the policy or unfreeze at once.
+- **Policy, on chain.** Both signatures are not enough on their own. A withdrawal must also go to an approved destination, fit a daily limit and find the vault open. Loosening the policy waits 24 hours; a guardian can freeze the vault and veto changes but never move funds; a recovery address can install new keys after the delay. Guardian and recovery are accounts that need both signatures too, so breaking Ed25519 opens no side door. If both keys are stolen, the guardian's freeze holds: while frozen the keys cannot rotate, cancel a recovery, change the policy or unfreeze at once. This needs a guardian who watches: a destination or a higher limit asked for with stolen keys applies after 24 hours unless the guardian vetoes it or freezes the vault first.
 
 Built for Stellar Hacks: Full Orbit (2026). **Testnet and a small mainnet deployment; not audited.** Live site: https://countersign-vault.vercel.app
 
@@ -30,6 +30,8 @@ Built for Stellar Hacks: Full Orbit (2026). **Testnet and a small mainnet deploy
 **Why now.** Protocol 30 added on-chain ML-DSA-65 verification (CAP-87) and muxed contract addresses (CAP-84). Before it, a post-quantum vault with per-customer deposit addresses could not be built on Stellar. NIST standardised ML-DSA in 2024, and [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) (October 2026) marks quantum-vulnerable signatures such as EdDSA deprecated after 2030 and disallowed after 2035. The move has started: Fireblocks is [migrating its platform and wallet signing](https://www.fireblocks.com/blog/post-quantum-readiness-roadmap) in phases through the end of 2027.
 
 **What else exists on Stellar.** Stellar's [quantum-readiness plan](https://stellar.org/quantum-readiness) adds post-quantum signers to ordinary accounts in Q1 2027, and lists Crossmint, Utila and Volta Circuit as already supporting post-quantum signatures. [Volta Circuit](https://www.voltacircuit.com/blog/post-quantum-ready-on-stellar), the closest to this one, is a multisig vault that can have an ML-DSA-65 owner among its owners. Its [version 2](https://docs.voltacircuit.com/stellar/v2/), on testnet, adds delays, cancelling and a minority veto. Volta has published audits; Countersign has none. [OpenZeppelin's smart accounts](https://docs.openzeppelin.com/stellar-contracts/accounts/policies) ship threshold and spending-limit policies, with Ed25519 and WebAuthn verifiers. What Countersign adds, going by those projects' documentation in December 2026: both signatures are required on every withdrawal, not one owner among several; the allowlist, daily limit, freeze and recovery are in the contract and still hold when both keys are in the wrong hands; and each customer gets a deposit address on the vault itself.
+
+**Why not a custody provider's policy engine?** Its rules normally run on the provider's servers, so they hold as long as those servers do. Here the ledger enforces them: whoever holds both keys still meets the allowlist, the daily limit and the 24-hour delay, and anyone can read the rules on chain. The two can be used together.
 
 ## Run the demo (one command)
 
@@ -194,9 +196,11 @@ npm run cli -- finish-recovery <vault> --payer-key .keys/payer.json
 npm run cli -- prepare-cancel-recovery <vault> --payer G… --out .keys/req.json      # the current keys say no
 
 npm run cli -- policy <vault>      # limit, today's spending, frozen, guardian, recovery
-npm run cli -- balances <vault>    # per-customer balances from chain events
+npm run cli -- balances <vault>    # deposits per customer, and withdrawals, from chain events
 npm run cli -- address <vault> 1003
 ```
+
+Signatures on a `prepare` request last one hour; `--valid-hours 24` gives custodians in different places longer. `prepare-limit --limit 0` stops an asset from leaving, at once. Replacing the guardian or the recovery address is in the SDK only (`replaceGuardian`, `replaceRecovery`), with both signers in one process.
 
 Amounts are XLM. `--asset C…` on `deploy`, `deposit`, `prepare`, `prepare-limit`, `policy` and `balances` uses another Stellar asset, by its contract.
 
@@ -246,7 +250,7 @@ Also: `Vault.deploy`, `prepare` / `submitPrepared` (split signing), `setLimit`, 
 | [`contracts/vault`](contracts/vault/src/lib.rs) | The Soroban vault: hybrid `__check_auth` with the policy, guardian, timelocked recovery. 20 KB of WASM. |
 | [`contracts/role`](contracts/role/src/lib.rs) | The guardian's and recovery address's account: every action needs its Ed25519 and ML-DSA-65 signatures. 4 KB of WASM, 3 tests. |
 | [`contracts/vault/src/test.rs`](contracts/vault/src/test.rs) | 44 tests: withdrawals of a real Stellar asset signed at run time with both keys, signatures (either key alone, foreign keys, wrong payload), destinations, someone else's funds, daily limit per asset, across transfers and its reset, delays, freeze and the delayed unfreeze, veto, recovery and its cancellation, stolen keys against a freeze, rotation, replacing a hostile guardian or recovery address, no policy change while frozen, storage lifetime, muxed deposits and destinations, constructor limits. |
-| [`sdk/`](sdk/src) | `countersign-vault-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, balances per customer. |
+| [`sdk/`](sdk/src) | `countersign-vault-sdk`: deploy, deposit addresses, withdrawals, policy calls, split signing, deposits per customer. |
 | [`sdk/test`](sdk/test) | SDK tests, including a prepared withdrawal changed in transit (destination, amount, expiry, fee payer) and the review shown before signing. |
 | [`sdk/scripts`](sdk/scripts) | `demo.ts` (the one-command testnet run), `delays.ts` (the delays run to the end), `verify.ts` (checks the evidence), `cli.ts` (the CLI), `fixtures.ts` (contract test vectors). |
 | [`web/`](web) | Landing page with a live policy panel and a live per-customer ledger, both read from testnet in the browser. Next.js 16, React 19, Tailwind 4, Motion; every illustration is SVG drawn in code. |
