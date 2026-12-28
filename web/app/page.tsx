@@ -381,7 +381,7 @@ export default function Home() {
                 <a href="https://csrc.nist.gov/pubs/ir/8547/final" target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
                   NIST
                 </a>{" "}
-                marks signatures like Ed25519 deprecated after 2030 and disallowed after 2035. Countersign
+                marks signatures like Ed25519 deprecated after 2030 and disallowed under its standards after 2035. Countersign
                 keeps Ed25519 as well, in case the new scheme is the one that breaks.
               </p>
               <p className={`${lead} mt-4`}>
@@ -390,8 +390,8 @@ export default function Home() {
                   quantum readiness
                 </a>
                 ), and lists Crossmint, Utila and Volta Circuit as supporting post-quantum signatures already. Volta&apos;s
-                version 2, on testnet, adds delays and vetoes by its owners. Countersign requires both signatures every time,
-                and starts from the day the keys are lost: its allowlist, daily limit and freeze still hold when both are in
+                version 2, on testnet, adds delays and vetoes by its owners. Requiring both signatures is not unique to
+                Countersign. What it adds starts the day the keys are lost: its allowlist, daily limit and freeze still hold when both are in
                 the wrong hands, and the 24-hour delay gives the guardian time to act.
               </p>
             </Reveal>
@@ -497,7 +497,7 @@ const COMPARE = [
   ["A quantum computer derives the Ed25519 key", "yes, still safe", "no, funds move", "only if it signs with ML-DSA too", "yes, still safe", "yes, once live"],
   ["A flaw is found in ML-DSA", "yes, Ed25519 still needed", "yes, not used", "yes, not used", "no, funds move", "yes, if it also requires Ed25519"],
   ["One stolen key", "yes, both keys needed", "yes, below the threshold", "yes, one share", "no, funds move", "yes, below the threshold"],
-  ["Allowlist, daily limit, 24 h delay", "yes, in the contract", "no, thresholds only", "off chain, set by the vendor", "no", "no, thresholds only"],
+  ["Allowlist, daily limit, 24 h delay", "yes, in the contract", "no, thresholds only", "off chain, enforced by the vendor", "no", "no, thresholds only"],
   ["A deposit address per customer", "yes, W… addresses (CAP-84)", "yes, M… addresses", "yes, M… addresses", "only if it uses CAP-84", "yes, M… addresses"],
   ["Available", "testnet, small amounts on mainnet, not audited", "today", "today", "a contract like this one", "planned, Q1 2027"],
   ["Fee per withdrawal", `${MAINNET.costs.withdrawal} XLM`, "0.00001 XLM", "0.00001 XLM plus the vendor", "a contract like this one", "to be announced"],
