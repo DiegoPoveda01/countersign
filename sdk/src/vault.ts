@@ -220,6 +220,7 @@ export class Vault {
    */
   async movements(asset = this.nativeAsset, startLedger?: number): Promise<Movement[]> {
     const latest = (await this.server.getLatestLedger()).sequence;
+    if (startLedger && startLedger > latest) throw new Error(`ledger ${startLedger} does not exist yet: the latest is ${latest}`);
     const vault = new Address(this.contractId).toScVal().toXDR("base64");
     const filters: rpc.Server.GetEventsRequest["filters"] = [
       { type: "contract", contractIds: [asset], topics: [["*", "*", vault, "**"], ["*", vault, "*", "**"]] },
@@ -350,7 +351,10 @@ export class Vault {
   freeze(guardian: Keypair | HybridRole) {
     return this.callAs(guardian, "freeze", []);
   }
-  /** Cancels a pending destination or limit raise. Signed by the guardian. */
+  /**
+   * Cancels a pending change. Signed by the guardian. `target` is the destination,
+   * the asset contract (its limit raise) or the recovery address (its recovery).
+   */
   veto(target: string, guardian: Keypair | HybridRole) {
     return this.callAs(guardian, "veto", [new Address(target).toScVal()]);
   }
@@ -538,7 +542,10 @@ export class Vault {
 
   /** Sends a signed transaction and waits for it to be final. */
   async submit(tx: Transaction): Promise<string> {
-    const sent = await this.server.sendTransaction(tx);
+    const sent = await this.server.sendTransaction(tx).catch((e: Error) => {
+      // The node may have taken it before the connection dropped.
+      throw new Error(`transaction ${toHex(tx.hash())} may have been sent: look it up before sending another (${e.message})`);
+    });
     if (sent.status === "ERROR") throw new Error(`rejected by RPC: ${sent.errorResult?.toXDR("base64")}`);
     if (sent.status === "TRY_AGAIN_LATER") throw new Error("the network is busy and did not take the transaction: try again");
     // One look a second until the transaction can no longer be included, so NOT_FOUND means it never will be.

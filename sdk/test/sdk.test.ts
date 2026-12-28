@@ -119,6 +119,12 @@ test("a ledger with more events than one page hides no deposit", async () => {
   assert.deepEqual([customers.get(666n), customers.get(1001n), customers.get(1002n)], [450n, 1n, 1n]);
 });
 
+test("reading movements from a ledger that does not exist yet is an error, not an empty vault", async () => {
+  const vault = Vault.connect({ contractId: VAULT });
+  vault.server.getLatestLedger = async () => ({ sequence: 100 }) as never;
+  await assert.rejects(vault.movements(undefined, 101), /ledger 101 does not exist yet: the latest is 100/);
+});
+
 test("reading movements waits and tries again when the RPC says too many requests", async () => {
   const vault = Vault.connect({ contractId: VAULT });
   let calls = 0;
@@ -136,13 +142,16 @@ async function submitWith(t: TestContext, sent: string, look: (i: number) => str
   const vault = Vault.connect({ contractId: VAULT });
   let looks = 0;
   t.mock.method(globalThis, "setTimeout", (f: () => void) => void setImmediate(f)); // no real waiting
-  t.mock.method(vault.server, "sendTransaction", async () => ({ status: sent, hash: "abc" }));
+  t.mock.method(vault.server, "sendTransaction", async () => {
+    if (sent === "hang up") throw new Error("socket hang up");
+    return { status: sent, hash: "abc" };
+  });
   t.mock.method(vault.server, "getTransaction", async () => {
     const status = look(looks++);
     if (status === "429") throw new Error("Request failed with status code 429");
     return { status };
   });
-  return vault.submit({} as Transaction);
+  return vault.submit({ hash: () => Buffer.from("abcd", "hex") } as unknown as Transaction);
 }
 
 test("a look at the transaction that fails does not make the transaction a failure", async (t) => {
@@ -151,6 +160,10 @@ test("a look at the transaction that fails does not make the transaction a failu
 
 test("a transaction that could not be confirmed is reported as unknown, with its hash", async (t) => {
   await assert.rejects(submitWith(t, "PENDING", () => "429"), /abc was sent but could not be confirmed/);
+});
+
+test("a send whose reply is lost says the transaction may be on its way, with its hash", async (t) => {
+  await assert.rejects(submitWith(t, "hang up", () => "SUCCESS"), /abcd may have been sent.*socket hang up/);
 });
 
 test("a transaction the network never took, or that failed, is an error", async (t) => {
