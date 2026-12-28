@@ -601,7 +601,7 @@ function hybridScVal(sig: { ed: Uint8Array; pq: Uint8Array }): xdr.ScVal {
   );
 }
 
-// Public RPC answers -32001 when a client scans too fast; wait and try again.
+// Public RPC answers -32001 or HTTP 429 when a client scans too fast; wait and try again.
 async function retryBusy<T>(call: () => Promise<T>, attempts = 5): Promise<T> {
   for (let i = 1; ; i++) {
     try {
@@ -609,7 +609,7 @@ async function retryBusy<T>(call: () => Promise<T>, attempts = 5): Promise<T> {
     } catch (e) {
       // The SDK rejects with the raw JSON-RPC error object, not an Error.
       const message = (e as { message?: string }).message ?? "";
-      if (i >= attempts || !/processing limit/.test(message)) throw e;
+      if (i >= attempts || !/processing limit|status code 429/.test(message)) throw e;
       await new Promise((r) => setTimeout(r, 1000 * i));
     }
   }

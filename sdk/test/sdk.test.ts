@@ -118,3 +118,15 @@ test("a ledger with more events than one page hides no deposit", async () => {
   const { customers } = tally(await vault.movements(vault.nativeAsset, 900));
   assert.deepEqual([customers.get(666n), customers.get(1001n), customers.get(1002n)], [450n, 1n, 1n]);
 });
+
+test("reading movements waits and tries again when the RPC says too many requests", async () => {
+  const vault = Vault.connect({ contractId: VAULT });
+  let calls = 0;
+  vault.server.getLatestLedger = async () => ({ sequence: 100 }) as never;
+  vault.server.getEvents = async () => {
+    if (++calls === 1) throw new Error("Request failed with status code 429");
+    return { events: [], cursor: "" } as never;
+  };
+  assert.deepEqual(await vault.movements(undefined, 100), []);
+  assert.equal(calls, 2);
+});

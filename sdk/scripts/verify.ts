@@ -246,10 +246,10 @@ await check("vault still holds what the run left in it", async () => {
 // Rebuild per-customer balances from the asset contract's events alone.
 await check("per-customer deposits rebuilt from chain events match the evidence", async () => {
   const expired = "the deposits are older than the RPC's event window (about 7 days)";
-  const busy = "the public RPC refused the event scan (processing limit); run again later";
+  const busy = "the public RPC refused the event scan (too many requests); run again later";
   const moves = await vault.movements(undefined, evidence.deployLedger).catch((e: { message?: string }) => {
     if (/startLedger/i.test(e.message ?? "")) return expired;
-    if (/processing limit/i.test(e.message ?? "")) return busy;
+    if (/processing limit|status code 429/i.test(e.message ?? "")) return busy;
     throw e;
   });
   if (typeof moves === "string") return { skip: moves };

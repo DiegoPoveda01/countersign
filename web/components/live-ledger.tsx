@@ -129,7 +129,7 @@ export function LiveLedger() {
           setStatus("expired");
           return; // events left the public node's window: keep the recorded run
         }
-        const busy = /processing limit/i.test((e as Error).message);
+        const busy = /processing limit|status code 429/i.test((e as Error).message);
         setStatus((s) => (s === "live" ? s : busy ? "busy" : "offline"));
       }
       timer = setTimeout(poll, 12_000);
