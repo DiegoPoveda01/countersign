@@ -377,7 +377,11 @@ export default function Home() {
             <Reveal delay={0.15}>
               <p className={lead}>
                 Every account&apos;s public key is already on the ledger. The day a quantum computer can turn one into a
-                private key, a wallet guarded only by Ed25519 is open. NIST marks signatures like Ed25519 deprecated after 2030 and disallowed after 2035. Countersign
+                private key, a wallet guarded only by Ed25519 is open. {" "}
+                <a href="https://csrc.nist.gov/pubs/ir/8547/final" target="_blank" rel="noreferrer" className="underline decoration-line-2 underline-offset-4">
+                  NIST
+                </a>{" "}
+                marks signatures like Ed25519 deprecated after 2030 and disallowed after 2035. Countersign
                 keeps Ed25519 as well, in case the new scheme is the one that breaks.
               </p>
               <p className={`${lead} mt-4`}>
@@ -388,7 +392,7 @@ export default function Home() {
                 ), and lists Crossmint, Utila and Volta Circuit as supporting post-quantum signatures already. Volta&apos;s
                 version 2, on testnet, adds delays and vetoes by its owners. Countersign requires both signatures every time,
                 and starts from the day the keys are lost: its allowlist, daily limit and freeze still hold when both are in
-                the wrong hands.
+                the wrong hands, and the 24-hour delay gives the guardian time to act.
               </p>
             </Reveal>
             <div>

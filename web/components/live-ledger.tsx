@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { DEPOSITS, HYBRID_WITHDRAWAL, NATIVE_SAC, RPC_URL, START_LEDGER, VAULT_ID, VAULT_TOPIC, short, txUrl } from "@/lib/evidence";
 import { MAX_CUSTOMER_ID, balanceKey, depositAddress } from "@/lib/strkey";
 
-// Per-customer balances rebuilt in the browser from the native asset
+// Per-customer deposits rebuilt in the browser from the native asset
 // contract's transfer events: deposits carry `to_muxed_id` (CAP-84).
 // No backend, no database: JSON-RPC calls to a public testnet node.
 
@@ -150,7 +150,7 @@ export function LiveLedger() {
   return (
     <div className="overflow-hidden rounded-xl border border-line-2 bg-panel font-mono text-[13px]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-2 px-5 py-3.5">
-        <span className="text-soft">customer balances, rebuilt from chain events</span>
+        <span className="text-soft">customer deposits, rebuilt from chain events</span>
         <StatusChip status={status} ledger={ledger} />
       </div>
       <div className="overflow-x-auto">
