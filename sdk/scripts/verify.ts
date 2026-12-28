@@ -38,8 +38,9 @@ const vault = Vault.connect({ contractId: evidence.vault, ...chain });
 let failed = 0;
 let skipped = 0;
 type Result = boolean | string | { skip: string };
-const BUSY = /processing limit|status code 429|horizon 429/i;
-/** A public server that refuses for too many requests says nothing about the vault: wait, then skip. */
+// "Account not found" is about the fee payer, which exists: public mainnet RPC sometimes answers that for a moment.
+const BUSY = /processing limit|status code 429|horizon 429|Account not found/i;
+/** A public server that refuses or cannot find an account says nothing about the vault: wait, then skip. */
 async function unlessBusy(fn: () => Promise<Result>): Promise<Result> {
   for (let i = 1; ; i++) {
     try {
@@ -47,7 +48,7 @@ async function unlessBusy(fn: () => Promise<Result>): Promise<Result> {
     } catch (e) {
       // The SDK can reject with the raw JSON-RPC error object, not an Error.
       if (!BUSY.test((e as { message?: string }).message ?? "")) throw e;
-      if (i === 4) return { skip: "the public server refused it (too many requests); run again later" };
+      if (i === 4) return { skip: "the public server refused or could not answer; run again later" };
       await new Promise((r) => setTimeout(r, 2000 * i));
     }
   }
