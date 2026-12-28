@@ -93,6 +93,7 @@ export function LivePolicy() {
       try {
         const res = await fetch(RPC_URL, {
           method: "POST",
+          signal: AbortSignal.timeout(14_000),
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             jsonrpc: "2.0",

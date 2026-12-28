@@ -427,7 +427,7 @@ function StepText({ step }: { step: number }) {
           >
             <ol className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-[12px]">
               {STEPS.slice(1).map((r, j) => (
-                <li key={r.rail} className={j + 1 === n ? "text-text" : j + 1 < n ? "text-muted" : "text-faint/60"}>
+                <li key={r.rail} className={j + 1 === n ? "text-text" : j + 1 < n ? "text-muted" : "text-faint"}>
                   {j + 1}. {r.rail}
                 </li>
               ))}

@@ -45,6 +45,10 @@ export function SmoothScroll() {
       if (!el) return;
       e.preventDefault();
       glideTo(el.getBoundingClientRect().top + window.scrollY - (id ? 64 : 0));
+      // Cancelling the native jump also cancels its focus move, which the keyboard needs.
+      el.tabIndex = -1;
+      el.style.outline = "none";
+      el.focus({ preventScroll: true });
       history.replaceState(null, "", id ? `#${id}` : location.pathname);
     };
 

@@ -5,7 +5,8 @@ import { useState } from "react";
 
 // The sandbox pulls in the Stellar SDK and ML-DSA, so it is fetched only when
 // someone opens it. A failure there stays inside this box.
-const Sandbox = dynamic(() => import("./sandbox"), {
+const failed = { default: () => <p className="font-mono text-sm text-red">The sandbox did not load. Reload the page to try again.</p> };
+const Sandbox = dynamic(() => import("./sandbox").catch(() => failed), {
   ssr: false,
   loading: () => <p className="font-mono text-sm text-faint">Loading the signer and the Stellar SDK…</p>,
 });

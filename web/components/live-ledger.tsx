@@ -10,7 +10,7 @@ import { MAX_CUSTOMER_ID, balanceKey, depositAddress } from "@/lib/strkey";
 
 type Row = { credited: bigint; lastTx: string };
 type Book = { customers: Map<string, Row>; untagged: bigint; withdrawn: bigint; seen: Set<string> };
-type Status = "loading" | "live" | "expired" | "busy" | "offline";
+type Status = "loading" | "live" | "stale" | "expired" | "busy" | "offline";
 
 type JsonVal = { i128?: string; u64?: string; address?: string; symbol?: string; map?: { key: JsonVal; val: JsonVal }[] };
 type RpcEvent = { id: string; ledger: number; txHash: string; topicJson: JsonVal[]; valueJson: JsonVal };
@@ -24,6 +24,7 @@ const FILTERS = [
 async function rpcCall<T>(method: string, params?: object): Promise<T> {
   const res = await fetch(RPC_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(20_000),
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
@@ -47,6 +48,8 @@ async function eventsIn(from: number, to: number): Promise<RpcEvent[]> {
   const all: RpcEvent[] = [];
   let page = await getEvents({ startLedger: from, endLedger: to });
   for (;;) {
+    // Another node may answer, a few ledgers behind the one that gave the balance.
+    if (page.latestLedger < to - 1) throw new Error("this node is behind");
     // A cursor cannot be combined with an end ledger, so later pages may run past it.
     const inRange = page.events.filter((e) => e.ledger < to);
     all.push(...inRange);
@@ -126,12 +129,14 @@ export function LiveLedger() {
         setStatus("live");
       } catch (e) {
         if (stop) return;
-        if (/startLedger/i.test((e as Error).message)) {
+        // The same error means "too old" or "not reached yet": the range it names tells which.
+        const oldest = /startLedger must be within the ledger range: (\d+)/i.exec((e as Error).message)?.[1];
+        if (oldest && next.current < Number(oldest)) {
           setStatus("expired");
           return; // events left the public node's window: keep the recorded run
         }
         const busy = /processing limit|status code 429/i.test((e as Error).message);
-        setStatus((s) => (s === "live" ? s : busy ? "busy" : "offline"));
+        setStatus((s) => (s === "live" || s === "stale" ? "stale" : busy ? "busy" : "offline"));
       }
       timer = setTimeout(poll, 12_000);
     };
@@ -213,7 +218,7 @@ export function LiveLedger() {
           </tbody>
         </table>
       </div>
-      <TryIt />
+      <TryIt live={status === "live"} />
     </div>
   );
 }
@@ -230,6 +235,7 @@ function StatusChip({ status, ledger }: { status: Status; ledger: number | null 
       </span>
     );
   const text = {
+    stale: `testnet RPC not answering, last read at ledger ${ledger?.toLocaleString("en-US")}`,
     loading: "reading testnet…",
     expired: "recorded run: public RPC keeps 7 days of events",
     busy: "recorded run: public RPC busy, retrying",
@@ -238,7 +244,7 @@ function StatusChip({ status, ledger }: { status: Status; ledger: number | null 
   return <span className="text-xs text-faint">{text}</span>;
 }
 
-function TryIt() {
+function TryIt({ live }: { live: boolean }) {
   const [raw, setRaw] = useState("2026");
   const [copied, setCopied] = useState(false);
   const valid = /^\d{1,20}$/.test(raw) && BigInt(raw) <= MAX_CUSTOMER_ID;
@@ -274,7 +280,11 @@ function TryIt() {
               {copied ? "copied" : "copy"}
             </button>
           </div>
-          <p className="mt-2.5 text-xs text-faint">Send 1 testnet XLM to this address and a new row appears above within seconds.</p>
+          <p className="mt-2.5 text-xs text-faint">
+            {live
+              ? "Send 1 testnet XLM to this address and a new row appears above within seconds."
+              : "This sends 1 testnet XLM to this address, credited to that customer."}
+          </p>
         </>
       )}
     </div>

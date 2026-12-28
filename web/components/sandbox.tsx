@@ -57,7 +57,7 @@ const ATTACKS: { label: string; run: (c: Ctx) => Promise<Outcome> }[] = [
 const LAST = ATTACKS.length - 1; // the freeze
 
 async function fund(address: string) {
-  const res = await fetch(`https://friendbot.stellar.org/?addr=${address}`);
+  const res = await fetch(`https://friendbot.stellar.org/?addr=${address}`, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`friendbot answered ${res.status}; try again in a minute`);
 }
 
