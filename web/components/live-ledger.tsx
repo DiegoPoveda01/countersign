@@ -27,6 +27,7 @@ async function rpcCall<T>(method: string, params?: object): Promise<T> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
+  if (res.status === 429) throw new Error("status code 429"); // its body may not be JSON
   const body = await res.json();
   if (body.error) throw new Error(body.error.message);
   return body.result;
