@@ -4,7 +4,7 @@ What the Countersign vault defends against, what it does not, and where each rul
 
 ## What is protected
 
-The funds the vault holds as a Soroban custom account. Customers' balances are an omnibus position: the contract keeps one balance per asset, and per-customer balances are rebuilt off chain from `to_muxed_id` on deposit events.
+The funds the vault holds as a Soroban custom account. Customers' balances are an omnibus position: the contract keeps one balance per asset, and each customer's deposits are rebuilt off chain from `to_muxed_id` on deposit events. Withdrawals carry no customer id.
 
 ## Roles
 
@@ -43,7 +43,7 @@ The funds the vault holds as a Soroban custom account. Customers' balances are a
 
 ## Not covered
 
-- **Both keys stolen, before anyone notices.** Until the guardian freezes, the thief can withdraw up to the daily limit to destinations already on the list, and can rotate the keys. The list is meant to hold only the custodian's own accounts (treasury, cold storage, exchange accounts), so this moves funds between them rather than to the thief. After a freeze the recovery address takes the vault back. Keep the keys on separate machines and people; the CLI's split signing is built for that.
+- **Both keys stolen, before anyone notices.** Until the guardian freezes, the thief can withdraw up to the daily limit to destinations already on the list, and can rotate the keys. The list is meant to hold only the custodian's own accounts (treasury, cold storage, exchange accounts), so this moves funds between them rather than to the thief. That lasts for one `delay`: the thief can also ask for a destination of their own, or a higher limit, and if nobody vetoes it or freezes the vault in that time (24 h on the deployed vaults) it applies and they can withdraw to themselves. Someone has to watch the vault's `allowed`, `limit` and `rotated` events; this project has no alerting. After a freeze the recovery address takes the vault back. Keep the keys on separate machines and people; the CLI's split signing is built for that.
 - **Guardian and recovery address both compromised.** Together they can install new keys without the current ones. Keep them with different parties.
 - **Both vault keys and the recovery address compromised.** Together they can replace the guardian, and then nothing vetoes them. A recovery address kept offline makes this the hardest combination to collect.
 - **Both vault keys and the guardian compromised.** Together they can replace the recovery address, and then nobody can take the vault back. Withdrawals still go only to approved destinations within the limit, but new ones apply after `delay` with no veto. Do not keep the guardian's keys with the vault's.
@@ -57,7 +57,7 @@ The funds the vault holds as a Soroban custom account. Customers' balances are a
 - **Midnight boundary.** The limit is per UTC day, so up to twice the limit can leave across midnight.
 - **Key storage.** The SDK and CLI write keys as JSON files. A production custodian would keep them in HSMs or separate signing services; neither is part of this project.
 - **Client libraries.** Signing uses `@noble/post-quantum` and `@stellar/stellar-sdk`. A compromised machine can show one withdrawal and sign another. The CLI's `sign` recomputes the payload and shows the amount, destination and expiry it authorizes, so a request file altered on the way is caught; a compromised signing machine is not, and there is no hardware display.
-- **Per-customer balances.** The contract does not track them. A wrong indexer shows wrong balances; it cannot move funds.
+- **Per-customer balances.** The contract does not track them. The SDK adds up deposits per customer; what each customer has been paid is the custodian's own books. A wrong indexer shows wrong balances; it cannot move funds.
 - **State expiry.** Storage entries are extended for about 30 days when the vault keys sign or new keys are installed; a freeze, a veto or a new proposal does not extend them. A vault left unused longer may need its entries restored before the next withdrawal. The same goes for the guardian and the recovery address, which are idle by design: extend all three on a schedule, so a freeze does not wait for a restore. Anyone can extend or restore them; it needs none of the keys.
 - **New keys nobody holds.** The vault does not ask for proof that someone holds the keys a rotation or a recovery installs. After a rotation to the wrong public keys, the recovery address can still propose the right ones.
 - **Host implementation.** ML-DSA-65 verification runs in the Stellar host (CAP-87, Protocol 30). A bug there is outside this contract.
